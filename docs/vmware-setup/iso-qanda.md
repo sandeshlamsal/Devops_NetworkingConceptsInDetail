@@ -108,9 +108,8 @@ Then compare the published digest with the locally calculated digest. They must 
 You can also let macOS check the file against the manifest:
 
 ```bash
-grep '  ubuntu-26.04.1-live-server-amd64.iso
+grep -F "ubuntu-26.04.1-live-server-amd64.iso" SHA256SUMS | shasum -a 256 -c
 ```
-
 Expected successful result for the target ISO:
 
 ```text
