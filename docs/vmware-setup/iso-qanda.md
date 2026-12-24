@@ -70,7 +70,7 @@ Checksum verification is important for several reasons:
 
 **Important distinction:** a locally calculated checksum is not proof by itself. It becomes useful for verification when compared with the expected digest from a trusted source. A signed checksum manifest adds publisher authentication: first validate the manifest's signature with a trusted Ubuntu signing key, then compare the ISO with the digest in that manifest.
 
-For this VMware lab, the practical rule is: **calculate locally → authenticate Ubuntu's checksum manifest → compare the ISO → only then use the ISO as installation media.** Until the last two checks are completed, record the ISO as inspected but not fully verified.
+For this VMware lab, the practical rule is: **calculate locally → authenticate Ubuntu's checksum manifest → compare the ISO → only then use the ISO as installation media.** All three verification stages were completed successfully for this ISO on 2026-12-24.
 
 **Important:** calculating a SHA-256 value locally is only the first half of verification. The value must be compared with a trusted checksum published by Ubuntu. For stronger authenticity assurance, verify Ubuntu's signed checksum manifest using Ubuntu's signing key. A hash copied from an untrusted location could be replaced along with a malicious file.
 
@@ -105,7 +105,7 @@ What this establishes:
 - macOS recognizes it as an ISO 9660 image with a DOS/MBR boot sector and identifies it as bootable Ubuntu Server 26.04.1 LTS for AMD64.
 - The local SHA-256 digest was calculated successfully.
 
-**What this does not establish:** we have not yet compared this digest with Ubuntu's official SHA256SUMS manifest or verified the manifest's GPG signature. Therefore, record the local checksum calculation as completed, but do not label publisher integrity/authenticity verification as passed.
+**What this establishes:** this inspection recorded the local file and digest. The subsequent verification record below documents the authenticated-manifest comparison and successful signature check.
 
 ## Q: How do I compare the local checksum with Ubuntu's published checksum?
 
@@ -190,6 +190,8 @@ Do not describe a checksum as "verified" unless it was compared against a truste
 
 ## Current ISO verification record
 
+**Completed verification on 2026-12-24:** Ubuntu CD Image Automatic Signing Key (2012) fingerprint `843938DF228D22F7B3742BC0D94AA3F0EFE21092` was confirmed against Ubuntu's independently published fingerprint. `/opt/local/bin/gpgv --keyring "$HOME/Downloads/ubuntu.gpg" "$HOME/Downloads/SHA256SUMS.gpg" "$HOME/Downloads/SHA256SUMS"` returned `Good signature`, and the final `shasum -a 256 -c SHA256SUMS --ignore-missing` returned `ubuntu-26.04.1-live-server-amd64.iso: OK`. The ISO is verified but has not yet been used to install a VMware guest.
+
 | Item | Status / observed value |
 |---|---|
 | ISO | `ubuntu-26.04.1-live-server-amd64.iso` |
@@ -199,8 +201,8 @@ Do not describe a checksum as "verified" unless it was compared against a truste
 | ISO format recognition | PASS — ISO 9660, bootable |
 | Local SHA-256 calculation | PASS |
 | Local SHA-256 | `cc8a95cde20f6ced61a322420de00f10cc3c90ced545daa46cb9c1a117f1d927` |
-| Comparison with official Ubuntu SHA256SUMS | PENDING |
-| GPG verification of official checksum manifest | PENDING |
+| Comparison with official Ubuntu SHA256SUMS | PASS — `ubuntu-26.04.1-live-server-amd64.iso: OK` |
+| GPG verification of official checksum manifest | PASS — `gpgv` reported `Good signature` from Ubuntu CD Image Automatic Signing Key (2012) |
 | Used to install a VMware guest | NOT YET — guest installation has not started |
 
 ## Lab safety note
@@ -282,8 +284,8 @@ Do not describe a checksum as "verified" unless it was compared against a truste
 | ISO format recognition | PASS — ISO 9660, bootable |
 | Local SHA-256 calculation | PASS |
 | Local SHA-256 | `cc8a95cde20f6ced61a322420de00f10cc3c90ced545daa46cb9c1a117f1d927` |
-| Comparison with official Ubuntu SHA256SUMS | PENDING |
-| GPG verification of official checksum manifest | PENDING |
+| Comparison with official Ubuntu SHA256SUMS | PASS — `ubuntu-26.04.1-live-server-amd64.iso: OK` |
+| GPG verification of official checksum manifest | PASS — `gpgv` reported `Good signature` from Ubuntu CD Image Automatic Signing Key (2012) |
 | Used to install a VMware guest | NOT YET — guest installation has not started |
 
 ## Lab safety note
