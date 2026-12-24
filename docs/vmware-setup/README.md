@@ -12,8 +12,8 @@ See the [Teardown README](teardown/README.md) for the detailed authorization, in
 
 ## Documentation
 
-- [Teardown and rebuild log](teardown/README.md)
-- [ISO Q&A](iso-qanda.md) — ISO files, file types, SHA-256 checksums, integrity verification, and safe use as VMware installation media. — authorization, original seven-VM inventory, shutdown-state verification, deletion, post-delete checks, and host-network baseline.
+- [Teardown and rebuild log](teardown/README.md) — authorization, original seven-VM inventory, shutdown-state verification, deletion, post-delete checks, and host-network baseline.
+- [ISO Q&A](iso-qanda.md) — ISO files, file types, SHA-256 checksums, integrity verification, and safe use as VMware installation media.
 - This README — scope, working rules, current rebuild status, and planned VMware setup documentation.
 - Future setup records will document selected virtual networks, VM specifications, guest installation, provisioning, and validation.
 
