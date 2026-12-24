@@ -1,7 +1,7 @@
 # VMware Teardown — Fresh Lab Rebuild
 
 **Date:** 2026-12-24  
-**Status:** Inventory captured; shutdown and deletion not yet verified.  
+**Status:** Seven lab VM bundles deleted and filesystem verification passed; host networking verification remains pending.  
 **Scope authorized by user:** Delete all VMware VMs, virtual disks, and snapshots. The user accepts losing the existing Kubernetes/K3s and PostgreSQL/CNPG lab data.
 
 ## 1. Objective and scope
@@ -105,16 +105,16 @@ The full VMX list is recorded in section 3.
 |---|---|---|
 | 1 | Confirm user authorization for deletion of all VMware VMs, disks, and snapshots, including loss of K3s/CNPG data | Complete |
 | 2 | Capture running VM inventory and VM bundle paths | Complete |
-| 3 | Request graceful shutdown of all seven VMs | Not yet run / not verified |
-| 4 | Verify vmrun list reports zero running VMs | Pending |
-| 5 | Inspect remaining VMware registrations and VM bundle contents | Pending |
-| 6 | Delete the seven VM bundles and their contained virtual disks/snapshots | Pending |
-| 7 | Verify no VM bundles or VMX files remain in the target lab directory | Pending |
-| 8 | Verify VMware Fusion remains installed and macOS Remote Login/Tailscale remain available | Pending |
+| 3 | Check running VM state before shutdown | Complete — all seven already powered off; individual soft-stop commands returned “not powered on” |
+| 4 | Verify vmrun list reports zero running VMs | Complete — `Total running VMs: 0` |
+| 5 | Inspect VM bundles, VMX files, virtual disks, and snapshot metadata | Complete — seven bundles and their contents inventoried; 50G before deletion |
+| 6 | Delete the seven VM bundles and their contained virtual disks/snapshots | Complete — user typed `DELETE`; all seven exact bundles removed |
+| 7 | Verify no VM bundles or VMX files remain in the target lab directory | Complete — no bundle paths printed; directory usage 32K |
+| 8 | Verify VMware Fusion remains installed and macOS Remote Login/Tailscale remain available | Pending — not yet rechecked after teardown |
 
-**Important:** At the time this document was created, no VM shutdown or deletion had been confirmed. The inventory command only listed VMs; it did not stop or delete them.
+**Execution evidence (2026-12-24):** `vmrun list` reported `Total running VMs: 0` before deletion. The seven exact bundles were then listed, the user explicitly entered `DELETE`, and the removal loop completed for all seven. The final `find "$VM_DIR" -maxdepth 1 -type d -name "*.vmwarevm" -print` produced no paths. `du -sh "$VM_DIR"` reported `32K`. The graceful-stop attempts reported that each VM was not powered on; this was consistent with the zero-running-VM verification, not a failed shutdown of a running guest. The home-directory scan found no additional `.vmwarevm` bundles. Three `.vmx` files under `~/.Trash/VMware Fusion.app/Contents/Resources/` were identified as VMware application template/importer files and were deliberately left untouched.
 
-## 6. Next action — graceful shutdown
+## 6. Graceful shutdown — historical procedure
 
 Use the full vmrun path because vmware is not on the user's shell PATH.
 
@@ -145,9 +145,9 @@ echo "===== RUNNING VM CHECK ====="
 
 If a guest does not shut down, stop and inspect the error. Do not immediately force power off. After shutdown, verify that the running VM count is zero before proceeding.
 
-## 7. Deletion and verification policy
+## 7. Deletion and verification policy — completed for the seven inventoried bundles
 
-After the shutdown results are reviewed:
+The following procedure was executed for the seven inventoried bundles:
 
 1. Re-check the exact seven VM bundle paths.
 2. Check for any additional VM bundles or registered VMs not present in the initial inventory.
@@ -156,11 +156,11 @@ After the shutdown results are reviewed:
 5. Do not use a broad wildcard deletion against the home directory or the VMware application directory.
 6. Re-run filesystem checks and vmrun list; record actual output and remaining storage.
 
-No deletion command is recorded as executed until the user has run it and its result has been reviewed.
+The user executed the deletion command after reviewing the seven exact targets and explicitly confirming with `DELETE`.
 
 ## 8. Clean-state acceptance criteria
 
-The teardown can be marked complete only after evidence confirms:
+The VM deletion portion is complete. Overall host cleanup remains subject to the remaining checks below:
 
 - vmrun list reports zero running VMs.
 - The seven inventoried VM bundles are absent from ~/Virtual Machines.localized.
