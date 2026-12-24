@@ -162,3 +162,78 @@ route -n get 100.127.71.73
 The destination in the last command is the iPhone Tailscale peer observed in the 2026-12-24 capture; replace it with a destination relevant to the investigation. These are inspection commands and do not intentionally change routes or interfaces.
 
 **Lab rule:** Treat route-table output as a dated observation, not a permanent configuration guarantee. Capture it again immediately before selecting VMware subnets or changing virtual network modes. No host route, Tailscale setting, or VMware virtual network was changed as part of documenting this Q&A.
+
+
+### Q: Can we preserve the actual routing-table output as a troubleshooting case study?
+
+Yes. This is the exact IPv4 route-table excerpt supplied during the 2026-12-24 host inspection. It is retained as historical evidence; it is not a claim that the routes will remain unchanged.
+
+```text
+Destination        Gateway            Flags               Netif Expire
+default            192.168.1.254      UGScg                 en0
+default            link#18            UCSIg               utun4
+100.64/10          link#18            UCS                 utun4
+100.70.107.122     100.70.107.122     UH                  utun4
+100.100.100.100/32 link#18            UCS                 utun4
+100.100.100.100    link#18            UHWIi               utun4
+100.127.71.73      link#18            UHWIi               utun4
+127                127.0.0.1          UCS                   lo0
+127.0.0.1          127.0.0.1          UH                    lo0
+169.254            link#6             UCS                   en0      !
+169.254.241.29     f8:7d:76:ca:b7:df  UHLSW                 en0      !
+192.168.1          link#6             UCS                   en0      !
+192.168.1.76/32    link#6             UCS                   en0      !
+192.168.1.76       1a:bc:e2:34:9d:46  UHLWI                 lo0
+192.168.1.84       64:7:f6:a6:7b:c2   UHLWI                 en0   1194
+192.168.1.98       f8:7d:76:ca:b7:df  UHLWI                 en0   1180
+192.168.1.134      2e:62:7e:fc:7b:2a  UHLWI                 en0    965
+192.168.1.135      7a:7c:11:dc:29:76  UHLWI                 en0   1145
+```
+
+### Q: Why do some gateway fields show `link#6` or `link#18` instead of an IP address?
+
+A route does not always need an IP next-hop router. For a directly connected network, the kernel can indicate that the destination is reachable on a particular link/interface. In this output, `link#6` is associated with `en0`, while `link#18` is associated with `utun4`. The interface column is the useful clue for understanding which link the route uses.
+
+### Q: Why do some rows show MAC addresses in the Gateway column?
+
+For directly reachable IPv4 neighbors, macOS may display the resolved link-layer (Ethernet/Wi-Fi) address in the routing/neighbor table. For example, the row for `192.168.1.84` shows `64:07:f6:a6:7b:c2`. This is the neighbor's MAC address, not an IP gateway and not a VMware virtual MAC assignment.
+
+The kernel uses address resolution (ARP on IPv4 Ethernet/Wi-Fi networks) to map a local IPv4 neighbor to its link-layer address. These entries can be learned dynamically and can age out.
+
+### Q: What do the numbers in the Expire column mean?
+
+Values such as `1194`, `1180`, `965`, and `1145` are remaining expiry/lifetime values for dynamic neighbor/route entries, as displayed at the time of capture. They are not port numbers, subnet masks, or latency measurements. They can count down and be refreshed when traffic is exchanged. The `!` marker on the link-local entries is a special route-table display marker; do not interpret it as a numeric expiry.
+
+### Q: How does macOS decide between a default route and a more specific route?
+
+A key routing principle is **longest-prefix match**: among matching routes, the route with the most-specific network prefix is normally preferred, subject to the operating system's route-selection rules and policies.
+
+For example:
+
+- A route for `100.64.0.0/10` matches addresses in the Tailscale range and is more specific than `default` (`0.0.0.0/0`).
+- A route for one host, such as `100.127.71.73/32`, is more specific than the encompassing `100.64.0.0/10` network route.
+- The home LAN route `192.168.1.0/24` is more specific than a default route, so local home-LAN destinations are reached on `en0` rather than sent to the internet gateway.
+
+This explains why two default routes do not automatically mean every packet is duplicated or randomly sent over both links. To inspect the route selected for a particular destination, use `route -n get <destination-ip>` and review the returned gateway/interface. For example:
+
+```bash
+route -n get 192.168.1.84
+route -n get 100.127.71.73
+route -n get 1.1.1.1
+```
+
+These commands query route selection; they do not add or delete routes.
+
+### Q: What is the practical lesson for our VMware lab?
+
+The Mac already participates in multiple networks simultaneously. A lab subnet must not overlap with the home LAN, Tailscale, a work VPN, or another active VMware network. An overlap can cause ambiguous reachability, unexpected routing, or loss of access to a VM.
+
+Before assigning a subnet to a new VMware network:
+
+1. Capture the current route table and interface mapping.
+2. Read VMware's saved `networking` configuration and inspect `vmnet1` / `vmnet8`.
+3. Identify any VPN or other routes that may be active during lab use.
+4. Choose a private subnet that does not overlap with any of those networks.
+5. Configure one network at a time and verify the host and guest routes afterward.
+
+The actual route output above is a baseline snapshot from 2026-12-24. Re-run the checks before implementation because DHCP leases, Tailscale peers, VPNs, and interface state may have changed.
