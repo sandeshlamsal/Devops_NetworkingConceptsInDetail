@@ -317,3 +317,43 @@ netstat -rn -f inet
 Compare the returned `interface` and gateway values. The first destination should use the Tailscale path when that route is active; the home-LAN destination should use `en0`; a public internet destination normally uses the active default-route policy.
 
 **Lab learning:** This is why VMware subnet planning must account for more than the Mac's Wi-Fi subnet. A virtual machine network can coexist with the home LAN and Tailscale, but its subnet must not overlap with either one or with routes introduced by work VPNs or other virtual networks.
+
+
+## Q&A: How does the Mac get `192.168.1.76`?
+
+The Mac's `192.168.1.76` address is its private IPv4 address on the home LAN. In the captured host output, it is assigned to interface `en0`.
+
+The usual mechanism is **DHCP (Dynamic Host Configuration Protocol)**:
+
+1. The Mac joins the home Wi-Fi network through `en0`.
+2. It broadcasts a DHCP Discover message to locate a DHCP server.
+3. The DHCP server on the home network (commonly the router) offers an available address.
+4. The Mac requests the offered address.
+5. The DHCP server sends an acknowledgement and lease information.
+
+The lease normally includes the assigned IP address, subnet mask, default gateway, and DNS server information. In this host capture:
+
+- Mac LAN address: `192.168.1.76`
+- Interface: `en0`
+- LAN subnet: `192.168.1.0/24`
+- Default gateway: `192.168.1.254`
+
+The router is the default gateway; it is not the Mac's IP address. The address `192.168.1.76` is a private address used on the local network, not the Mac's public internet address.
+
+### Verify the Mac's DHCP and interface configuration
+
+Read-only commands:
+
+```bash
+ipconfig getifaddr en0
+ipconfig getpacket en0
+networksetup -getinfo Wi-Fi
+```
+
+`ipconfig getpacket en0` can show DHCP lease details when the interface is using DHCP. The Wi-Fi service name may differ on a particular Mac; check it with `networksetup -listallnetworkservices`.
+
+### DHCP reservation versus a dynamically changing address
+
+A DHCP-assigned address is leased, so it is not automatically guaranteed to remain the same forever. A router can often be configured with a DHCP reservation that consistently offers the same address to the Mac's network interface. That is different from manually configuring a static IP on the Mac.
+
+**Lab note:** `192.168.1.76` is the observed address in this host snapshot. Do not assume it is permanent. Check the current address before using it in VMware lab configuration, and avoid assigning a lab VM an address that conflicts with the home LAN or its DHCP pool.
