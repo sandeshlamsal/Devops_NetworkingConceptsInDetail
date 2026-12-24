@@ -209,3 +209,95 @@ After teardown verification, create a new VMware setup baseline before deploying
 - Capture exact commands, configuration, and test output as each phase is implemented.
 
 Planned settings must remain labeled as planned until deployed and tested.
+
+
+## 11. Host networking baseline inspection — 2026-12-24
+
+This section records read-only host networking observations after the VM bundles were deleted. **No VMware virtual-network configuration, macOS interface, route, Tailscale setting, or network service was changed.**
+
+### 11.1 Commands run and observations
+
+The user ran:
+
+```bash
+echo "========== VMWARE NETWORK INTERFACES =========="
+ifconfig | grep -E '^(bridge|vmnet|utun|en[0-9])'
+
+echo
+echo "========== VMWARE NETWORK CONFIG =========="
+ls -la "/Library/Preferences/VMware Fusion"
+
+echo
+echo "========== HOST ROUTES =========="
+netstat -rn -f inet
+
+echo
+echo "========== HOST IP ADDRESSES =========="
+ipconfig getifaddr en0
+ipconfig getifaddr en1
+```
+
+Observed interface summary:
+
+- `en6` UP, MTU 16000.
+- `en0` UP, MTU 1500.
+- `en1`, `en2`, `en3`, and `en4` UP/PROMISC, MTU 1500.
+- `bridge0` UP.
+- `utun0` through `utun4` present.
+- No `vmnet*` interface appeared in this filtered `ifconfig` output. This alone does **not** prove VMware virtual networking is unconfigured or disabled.
+
+The directory `/Library/Preferences/VMware Fusion` exists and contains:
+
+- `lastLocationUsed`
+- `networking` (592 bytes; root-owned, read-only mode)
+- `networking.bak.0` (592 bytes)
+- `vmnet1/`
+- `vmnet8/`
+
+Observed IPv4 route and address facts:
+
+| Item | Observed value |
+|---|---|
+| Primary LAN default route | `192.168.1.254` via `en0` |
+| Additional default route | Via `utun4` |
+| Tailscale route | `100.64.0.0/10` via `utun4` |
+| Connected LAN | `192.168.1.0/24` via `en0` |
+| `en0` IPv4 address | `192.168.1.76` |
+| `en1` IPv4 address | No address returned |
+
+### 11.2 Next read-only inspection requested
+
+The following commands were requested to inspect VMware's saved virtual-network configuration, vmnet files, and macOS hardware/service mapping:
+
+```bash
+echo "========== VMWARE NETWORKING CONFIG =========="
+sudo cat "/Library/Preferences/VMware Fusion/networking"
+
+echo
+echo "========== VMNET1 FILES =========="
+sudo find "/Library/Preferences/VMware Fusion/vmnet1" -maxdepth 3 -type f -print
+
+echo
+echo "========== VMNET8 FILES =========="
+sudo find "/Library/Preferences/VMware Fusion/vmnet8" -maxdepth 3 -type f -print
+
+echo
+echo "========== NETWORK INTERFACE DETAILS =========="
+networksetup -listallhardwareports
+
+echo
+echo "========== NETWORK SERVICES =========="
+networksetup -listnetworkserviceorder
+```
+
+**Status:** output from this second inspection has not yet been recorded here. Do not infer vmnet1/vmnet8 mode, subnet, DHCP state, or service status until the configuration and file contents are reviewed.
+
+### 11.3 Network safety and rebuild boundary
+
+- Keep the current home LAN `192.168.1.0/24` and Tailscale `100.64.0.0/10` in the overlap assessment.
+- The host currently has a default route through `192.168.1.254` on `en0` and another through `utun4`; understand the active routing context before selecting lab ranges.
+- Do not delete `vmnet1` or `vmnet8`, reset VMware networking, regenerate virtual interfaces, or edit `/Library/Preferences/VMware Fusion/networking` as part of the completed VM teardown.
+- Preserve the user's macOS networking and Tailscale configuration. Any later network reset or host-level modification requires a separate explanation and explicit approval.
+- Select an isolated lab subnet only after reviewing the saved VMware configuration and interface/service mapping.
+
+**Current state:** VM-bundle deletion is complete. VMware virtual-network discovery is in progress; no new VM or lab network has been created or validated.
