@@ -133,19 +133,71 @@ A successful GPG result is meaningful only if `ubuntu.gpg` contains the correct,
 | Local location | `~/Downloads/ubuntu-26.04.1-live-server-amd64.iso` |
 | File identification | Ubuntu Server 26.04.1 LTS, AMD64; ISO 9660 and bootable according to macOS `file` |
 | Local SHA-256 | `cc8a95cde20f6ced61a322420de00f10cc3c90ced545daa46cb9c1a117f1d927` |
-| Manifest source used | `https://releases.ubuntu.com/26.04/SHA256SUMS` |
-| Detached signature downloaded | `https://releases.ubuntu.com/26.04/SHA256SUMS.gpg` |
+| Manifest source | `https://releases.ubuntu.com/26.04/SHA256SUMS` |
+| Detached signature | `https://releases.ubuntu.com/26.04/SHA256SUMS.gpg` |
 | Exact ISO entry found in manifest | Yes |
 | Manifest digest for ISO | `cc8a95cde20f6ced61a322420de00f10cc3c90ced545daa46cb9c1a117f1d927` |
-| Local checksum comparison | PASS — `shasum -a 256 -c SHA256SUMS --ignore-missing` returned `ubuntu-26.04.1-live-server-amd64.iso: OK` |
+| Ubuntu CD Image signing-key fingerprint | `843938DF228D22F7B3742BC0D94AA3F0EFE21092` |
+| Key identity | Ubuntu CD Image Automatic Signing Key (2012), `cdimage@ubuntu.com` |
+| Detached signature verification | PASS — `gpgv` returned `Good signature` |
+| Final ISO checksum comparison | PASS — `ubuntu-26.04.1-live-server-amd64.iso: OK` |
+| Used to install a VMware guest | NOT YET — guest installation has not started |
 
-### Still pending
+### Commands and observed verification results
 
-- Independently confirm the Ubuntu signing-key fingerprint from current official Ubuntu documentation.
-- Verify `SHA256SUMS.gpg` against `SHA256SUMS` using the authenticated Ubuntu public key.
-- Only after both checks, record the ISO as fully verified/authenticated.
+GnuPG was installed with MacPorts because Homebrew could not write to `/usr/local/libexec` on this Intel Mac. The working executable paths are under `/opt/local/bin`.
 
-**Status wording:** the ISO checksum comparison passed against the downloaded manifest. The manifest's GPG signature has not yet been verified, so publisher authentication is still pending. Do not describe the complete verification chain as passed yet.
+```bash
+sudo /opt/local/bin/port install gnupg2
+/opt/local/bin/gpg --version
+/opt/local/bin/gpgv --version
+```
+
+The public keyring used for inspection was `~/Downloads/ubuntu.gpg`. Its key listing included the Ubuntu CD Image Automatic Signing Key (2012) with this full fingerprint:
+
+```text
+8439 38DF 228D 22F7 B374 2BC0 D94A A3F0 EFE2 1092
+```
+
+This fingerprint was compared with the independently published Ubuntu CD image signing-key fingerprint before relying on the signature.
+
+The first attempt used `gpg --verify` with `--no-default-keyring --keyring`. GnuPG reported that the specified keyring was ignored because `use-keyboxd` was enabled, followed by `Can't check signature: No public key`. This was a local keyring-selection/configuration issue; it was not a failed signature result.
+
+The successful verification used `gpgv` with the explicit keyring:
+
+```bash
+/opt/local/bin/gpgv \
+  --keyring "$HOME/Downloads/ubuntu.gpg" \
+  "$HOME/Downloads/SHA256SUMS.gpg" \
+  "$HOME/Downloads/SHA256SUMS"
+```
+
+Observed result:
+
+```text
+gpgv: Signature made Thu Aug 27 17:43:09 2026 CDT
+gpgv:                using RSA key 843938DF228D22F7B3742BC0D94AA3F0EFE21092
+gpgv: Good signature from "Ubuntu CD Image Automatic Signing Key (2012) <cdimage@ubuntu.com>"
+```
+
+After successful signature verification, the ISO checksum was checked again:
+
+```bash
+cd "$HOME/Downloads"
+shasum -a 256 -c SHA256SUMS --ignore-missing
+```
+
+Observed result:
+
+```text
+ubuntu-26.04.1-live-server-amd64.iso: OK
+```
+
+### Final verification status
+
+**PASS — Ubuntu ISO verification completed.** The independently checked signing-key fingerprint identifies the intended Ubuntu CD image key; `gpgv` validated the detached signature on the checksum manifest; and the local ISO's SHA-256 digest matched the corresponding entry in that authenticated manifest.
+
+The ISO has been verified but has **not** yet been used to install a VMware guest. This record establishes the checks performed on 2026-12-24; it does not claim that a VM has been created or installed.
 
 ## 6. Security lessons for the lab
 
