@@ -1,6 +1,6 @@
 # Linux Networking Fundamentals for Kubernetes & DevOps
 
-A hands-on networking lab to build practical Linux networking skills and connect them to Kubernetes/K3s operations and troubleshooting.
+A hands-on networking and DevSecOps lab to build practical Linux networking and security skills, then connect them to container, Kubernetes/K3s, software supply-chain, and operational security.
 
 > **Lab status:** Planning / Phase 0. This roadmap describes intended work. A topic is not implemented until its lab, commands, observed output, and limitations are documented.
 
@@ -11,6 +11,8 @@ A hands-on networking lab to build practical Linux networking skills and connect
 - Practice SSH, Telnet, SCP, SFTP, curl, dig, nslookup, ip, ss, tcpdump, traceroute, nc, and firewall tools.
 - Understand proxies, NAT, routing, ports, sockets, TLS, certificates, and packet flow.
 - Map concepts to Kubernetes: nodes, Pods, Services, CoreDNS, kube-proxy/service routing, CNI, NetworkPolicy, Ingress, and control-plane communication.
+- Practice container, image, registry, repository, CI/CD, Kubernetes workload, runtime, and supply-chain security.
+- Work through realistic defensive scenarios: leaked secrets, vulnerable images, excessive permissions, untrusted artifacts, exposed services, and suspicious runtime behavior.
 - Build a repeatable troubleshooting method with evidence from real tests.
 
 ## Lab principles
@@ -37,6 +39,8 @@ Proposed starting VM sizes are 1 vCPU, 1 GiB RAM, and 12–15 GiB disk per small
 The existing Kubernetes lab uses VMware guests and a private 172.16.204.0/24 network. Reuse of those VMs or that network is not assumed. During Phase 0, inspect VMware networks and select a non-overlapping isolated network that does not conflict with the Kubernetes lab, home LAN, Tailscale, or VPN routes. Do not change the working Kubernetes lab while building this lab.
 
 **Detailed design:** [Modular lab environment architecture](docs/lab-environment-architecture.md) — VM roles and resources, network segments, topic-to-topology mapping, provisioning stages, software, safety rules, and Phase 0 exit criteria.
+
+**Security roadmap:** [Kubernetes, Container, and Supply-Chain Security Labs](security/README.md) — container hardening, image scanning and signing, SBOMs, Git/repository security, private registries, CI/CD, Kubernetes RBAC and workload hardening, admission policies, runtime detection, and real-world incident scenarios.
 
 ### Initial topology (conceptual)
 
@@ -168,7 +172,7 @@ IP addresses, interface names, gateway, DNS server, and VM sizing will be record
 
 **Deliverable:** documented packet-flow and troubleshooting guide using the separate Kubernetes lab where practical.
 
-### Phase 9 — Integrated scenarios and operational runbooks
+### Phase 9 — Integrated networking scenarios and operational runbooks
 
 - [ ] SSH works by IP but not hostname.
 - [ ] DNS resolves but application port is unreachable.
@@ -184,6 +188,23 @@ IP addresses, interface names, gateway, DNS server, and VM sizing will be record
 - [ ] MTU-related intermittent connectivity.
 
 **Deliverable:** reusable troubleshooting runbooks with symptoms, diagnostic commands, evidence, root cause, fix, verification, and rollback.
+
+### Phase 10 — Container, Kubernetes, and supply-chain security
+
+The detailed security roadmap is maintained in [security/README.md](security/README.md). Planned modules:
+
+- [ ] Linux and container isolation: namespaces, cgroups, capabilities, rootless containers, seccomp, AppArmor/SELinux.
+- [ ] Dockerfile and image hardening: minimal images, non-root users, read-only filesystems, build secrets, and layer inspection.
+- [ ] Image vulnerability scanning, CVE triage, SBOM generation, and remediation verification.
+- [ ] Git/repository security: secret scanning, dependency scanning, signed commits, branch protection, and token hygiene.
+- [ ] Private registries: TLS, authentication, authorization, image digests, signing, and verification.
+- [ ] CI/CD and supply-chain security: build provenance, SBOM artifacts, least-privilege runners, and security gates.
+- [ ] Kubernetes RBAC, service-account identity, Pod Security Standards, Secrets, audit logs, and API access.
+- [ ] Workload hardening, NetworkPolicy, admission control, and policy-as-code with Kyverno or Gatekeeper.
+- [ ] Runtime detection with Falco or equivalent, investigation, containment, and recovery.
+- [ ] Real-world defensive scenarios: leaked secrets, vulnerable images, overprivileged Pods, untrusted images, unexpected egress, and exposed dashboards.
+
+**Safety boundary:** use isolated, disposable security targets. Do not run destructive tests on the existing K3s HA lab or systems you do not own/administer. Record detection, remediation, verification, cleanup, and limitations for every scenario.
 
 ## Standard format for every lab
 
