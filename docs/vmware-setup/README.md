@@ -419,3 +419,29 @@ ipconfig getpacket en0
 The DHCP packet may show the DNS server addresses offered to the Mac. `scutil --dns` shows the resolver configuration macOS is actually using, which can include additional resolvers or scoped settings (for example, VPN/Tailscale DNS). An empty result from `networksetup -getdnsservers Wi-Fi` can mean the service has no manually configured DNS servers; it does not by itself prove that the Mac has no DNS configuration.
 
 **Important:** The router being the DHCP server does not mean it must also be the DNS resolver. DHCP and DNS can run on different systems. The actual DNS provider and path must be verified from the Mac's resolver and DHCP configuration rather than assumed from the router's manufacturer or ISP.
+
+
+## Q&A: Who configures the DHCP service inside a home router — the manufacturer or the ISP?
+
+The **router manufacturer builds DHCP server capability into the router's firmware**. The service is software that runs inside the router; it is not something the Mac creates.
+
+Who configures it depends on how the router is supplied and managed:
+
+1. **Router manufacturer:** develops and includes the DHCP server functionality in the router firmware. The manufacturer may also provide default settings.
+2. **Internet Service Provider (ISP):** if the router is supplied or managed by the ISP, the ISP may enable, provision, or remotely manage its DHCP settings.
+3. **Router owner/administrator:** can usually configure DHCP through the router's administration interface, if the ISP has not restricted access.
+
+### Example DHCP configuration (illustrative only)
+
+| Setting | Example |
+|---|---|
+| DHCP server | Enabled |
+| Router LAN IP | `192.168.1.254` |
+| Subnet mask | `255.255.255.0` |
+| DHCP pool start | `192.168.1.100` |
+| DHCP pool end | `192.168.1.200` |
+| Lease duration | 24 hours |
+
+These values are examples, not verified settings from the user's router. A DHCP server process runs on the router and leases addresses to clients such as the Mac and iPhone when they join the LAN.
+
+**Remember:** The manufacturer builds the DHCP capability; the ISP may configure/manage it; and the owner may be able to change its settings. The exact responsibility depends on the router and ISP arrangement.
