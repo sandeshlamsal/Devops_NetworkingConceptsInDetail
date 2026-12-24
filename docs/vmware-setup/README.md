@@ -671,3 +671,96 @@ ip link set eth0 down
 ```
 
 **Lab learning point:** The hypervisor presents virtual network hardware to the VM; the guest operating system detects it and creates an interface; DHCP or static configuration supplies IP settings; and the routing table selects the interface used to reach each destination.
+
+
+### Q&A: How does VMware NAT work end to end?
+
+**NAT (Network Address Translation)** changes packet address information so a device on a private network can communicate with destinations outside that private network. NAT is commonly used with routing; it does not replace routing.
+
+#### Example lab and home network
+
+The following is a proposed teaching example, not a configured or tested network:
+
+| Component | Example address |
+|---|---|
+| Ubuntu VM | `172.20.10.10/24` |
+| VMware NAT gateway | `172.20.10.2` |
+| Mac home-LAN interface (`en0`) | `192.168.1.76` |
+| Home router / Internet Gateway | `192.168.1.254` |
+| Home LAN | `192.168.1.0/24` |
+
+The VM is on a separate VMware NAT subnet. It does not need to be assigned an address from the home LAN.
+
+#### Outbound connection: VM opens an HTTPS website
+
+Suppose the VM runs:
+
+```bash
+curl https://google.com
+```
+
+1. **The VM creates traffic.** The packet has a VM-side source address (example `172.20.10.10`) and a destination address for the website. HTTPS normally uses destination TCP port `443`; the client uses an ephemeral source port.
+2. **The VM checks its routing table.** If the destination is outside `172.20.10.0/24`, the VM sends the packet to its default gateway, the VMware NAT gateway (example `172.20.10.2`).
+3. **VMware NAT translates the connection.** The VMware NAT service translates the VM's private source address and, when needed, source port to an address/port usable on the host's external network. It tracks the mapping so response traffic can be associated with the originating VM connection.
+4. **The Mac forwards traffic toward the home router.** The Mac uses its host routing table and physical network connection. In this example, ordinary home-LAN internet traffic exits through `en0` toward `192.168.1.254`.
+5. **The home router may perform another NAT translation.** A typical home router translates the Mac's private home-LAN source address to the household's public internet address.
+6. **The response returns.** The home router reverses its translation and returns the traffic to the Mac. VMware NAT uses its connection-tracking state to reverse its mapping and deliver the response to the VM.
+
+Conceptual address view (illustrative; the exact translated source address and port depend on VMware's NAT configuration and implementation):
+
+| Point in path | Source | Destination |
+|---|---|---|
+| Before VMware NAT | VM `172.20.10.10:51000` | Website `:443` |
+| After VMware NAT | Host-side/external address and mapped port (commonly the Mac's reachable host address) | Website `:443` |
+| After home-router NAT | Household public IP and mapped port | Website `:443` |
+
+The home router generally does not need a route to the VM's private `172.20.10.0/24` subnet. It sees the traffic after VMware NAT has translated it for the host's external network.
+
+#### Why this is often called double NAT
+
+In this example there can be two translation stages:
+- VMware NAT translates the VM's private source address for traffic leaving the virtual network.
+- The home router translates the Mac's private home-LAN address for internet access.
+
+This is commonly called **double NAT**. It is a description of the two translation layers, not a guarantee that every packet undergoes an identical mapping; actual behavior depends on the host and router configuration.
+
+#### Why outbound connections work more easily than unsolicited inbound connections
+
+For an outbound connection, the VM initiates the session and VMware NAT records the mapping. Return packets can be matched to that existing connection and forwarded to the VM.
+
+An unsolicited inbound connection has no existing mapping. To make a service on a NAT VM reachable from outside, an administrator may need a VMware NAT port-forwarding rule. If access must also originate from outside the home LAN, the home router may need a corresponding port-forwarding rule too. Host and guest firewalls must also permit the traffic. Do not expose services publicly without considering authentication and security.
+
+#### NAT, routing, and other VMware network modes
+
+| Concept/mode | What it does |
+|---|---|
+| Routing | Chooses the next hop and outgoing interface for a packet |
+| NAT | Translates address information (and often ports) and tracks connections |
+| VMware NAT (`vmnet8`) | Places VMs on a private virtual subnet and provides outbound access through the host |
+| Bridged (`vmnet0`) | Connects the VM as a peer on the physical LAN; it typically gets a home-LAN address |
+| Host-only (`vmnet1`) | Creates a private host/VM network; internet access is not provided by default |
+
+#### Guest-side verification commands
+
+Run these inside an Ubuntu VM after it has been created and configured:
+
+```bash
+# Show network interfaces
+ip link show
+
+# Show interface addresses
+ip addr show
+
+# Show routing table and default gateway
+ip route
+
+# Test IP connectivity (does not test DNS)
+ping -c 4 1.1.1.1
+
+# Test DNS and HTTPS together
+curl -I https://google.com
+```
+
+If the IP connectivity test succeeds but the hostname/HTTPS test fails, investigate DNS and TLS/connectivity separately. A successful ping is not required for every internet destination because some destinations block ICMP.
+
+**Lab status:** This section documents the recommended NAT design and expected packet flow only. VMware NAT has not yet been configured or connectivity-tested. Before implementation, inspect the current VMware `networking` file and `vmnet8` settings, check for subnet overlap with the Mac's LAN and Tailscale routes, and confirm the actual NAT gateway and DHCP pool. Do not assume the example values above are active.
