@@ -445,3 +445,43 @@ Who configures it depends on how the router is supplied and managed:
 These values are examples, not verified settings from the user's router. A DHCP server process runs on the router and leases addresses to clients such as the Mac and iPhone when they join the LAN.
 
 **Remember:** The manufacturer builds the DHCP capability; the ISP may configure/manage it; and the owner may be able to change its settings. The exact responsibility depends on the router and ISP arrangement.
+
+
+### Q&A: Can I assign a random IP address, or must it be within the DHCP scope? What is a DHCP scope?
+
+An IP address must be valid for the device's subnet and must not conflict with another device. It does not necessarily have to be inside the DHCP scope.
+
+**DHCP scope** is the range of IP addresses a DHCP server is configured to lease dynamically to clients.
+
+Illustrative home-network configuration (not verified router settings):
+
+| Setting | Example |
+|---|---|
+| Router/default gateway | `192.168.1.254` |
+| Subnet mask | `255.255.255.0` |
+| Network | `192.168.1.0/24` |
+| DHCP pool start | `192.168.1.100` |
+| DHCP pool end | `192.168.1.200` |
+
+In this example, the DHCP server dynamically leases addresses from `192.168.1.100` through `192.168.1.200`. Addresses outside that pool may be used for manually configured static devices, provided they are valid host addresses in the subnet, available, and excluded from or otherwise protected against DHCP allocation conflicts.
+
+For a typical `192.168.1.0/24` subnet:
+- `192.168.1.0` is the network address.
+- `192.168.1.255` is the broadcast address.
+- Usable host addresses are generally `192.168.1.1` through `192.168.1.254`.
+- The router commonly uses one usable address, such as `192.168.1.254`.
+
+Do not choose an address just because it is outside the DHCP pool: first check that it is not already assigned or reserved. A DHCP reservation is another option when a device should consistently receive the same address from the router.
+
+**DHCP scope is not the same as subnet.** The subnet defines the network's address space; the DHCP scope is only the portion of that space the DHCP server dynamically distributes.
+
+A device configured on a different subnet (for example, `192.168.10.50/24` while the Mac is on `192.168.1.0/24`) needs an appropriate router and route between the networks to communicate.
+
+Useful Mac checks:
+```bash
+ipconfig getifaddr en0
+ipconfig getpacket en0
+```
+The first shows the current IPv4 address on `en0`; the second displays DHCP lease information when available.
+
+**Lab planning rule:** Plan the subnet, DHCP pool, static/reserved addresses, subnet mask, and default gateway together. Do not assume the example pool above matches the actual home router.
