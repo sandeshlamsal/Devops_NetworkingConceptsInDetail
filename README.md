@@ -1,0 +1,252 @@
+# Linux Networking Fundamentals for Kubernetes & DevOps
+
+A hands-on networking lab to build practical Linux networking skills and connect them to Kubernetes/K3s operations and troubleshooting.
+
+> **Lab status:** Planning / Phase 0. This roadmap describes intended work. A topic is not implemented until its lab, commands, observed output, and limitations are documented.
+
+## Goals
+
+- Understand host communication across local and routed networks.
+- Troubleshoot connectivity from the Linux host, through firewalls and DNS, to applications.
+- Practice SSH, Telnet, SCP, SFTP, curl, dig, nslookup, ip, ss, tcpdump, traceroute, nc, and firewall tools.
+- Understand proxies, NAT, routing, ports, sockets, TLS, certificates, and packet flow.
+- Map concepts to Kubernetes: nodes, Pods, Services, CoreDNS, kube-proxy/service routing, CNI, NetworkPolicy, Ingress, and control-plane communication.
+- Build a repeatable troubleshooting method with evidence from real tests.
+
+## Lab principles
+
+1. Learn by testing: include an explanation, topology or packet flow, commands, expected observations, and a hands-on exercise.
+2. Evidence over assumptions: record actual commands and output. Separate expected results from observed results.
+3. Safe by default: use only lab-owned VMs and networks. Do not scan or alter networks without authorization. Use narrowly scoped temporary firewall rules with rollback.
+4. Separate facts from guidance: distinguish implemented and tested work from production recommendations and future ideas.
+5. Kubernetes connection: explain why each concept matters to Kubernetes and include a Kubernetes exercise where appropriate.
+6. Reproducibility: document prerequisites, setup, validation, cleanup, and limitations.
+
+## Proposed lab environment
+
+Start small and add complexity only when a topic requires it.
+
+- Host: Intel Mac running VMware Fusion.
+- Guests: Ubuntu Linux VMs; begin with two nodes (client and server).
+- Add a router/firewall VM only for routing, NAT, or firewall scenarios that need it.
+- Network: isolated VMware host-only/custom virtual network. Keep experiments separate from the home or production network.
+- Access: SSH from the Mac to lab VMs; use key-based authentication after initial setup.
+- Tools: install only what each phase needs; record versions and installation commands.
+
+The existing Kubernetes lab uses VMware guests and a private 172.16.204.0/24 network. Reuse of those VMs or that network is not assumed. First inventory the current environment and decide whether to create a separate isolated network or dedicated VMs. Do not change the working Kubernetes lab while building this lab.
+
+### Initial topology (conceptual)
+
+    Mac host
+      |
+      | VMware virtual network (isolated lab segment)
+      |
+      +---- net-client (Ubuntu) ---- test traffic ---- net-server (Ubuntu)
+      |
+      +---- optional router/firewall VM (later phases)
+
+IP addresses, interface names, gateway, DNS server, and VM sizing will be recorded after environment discovery. Do not assume example addresses are assigned.
+
+## Learning roadmap
+
+### Phase 0 — Inventory, design, and baseline
+
+- [ ] Inspect VMware virtual networks and current VM inventory.
+- [ ] Decide whether to reuse existing guests or create two dedicated Ubuntu guests.
+- [ ] Design an isolated lab subnet and record addressing, gateway, DNS, and routing.
+- [ ] Record host/guest OS versions, CPU, memory, disk, interfaces, and routes.
+- [ ] Verify baseline reachability and document the initial topology.
+- [ ] Create a safe reset and cleanup procedure.
+
+**Deliverable:** baseline environment document and topology diagram.
+
+### Phase 1 — Networking foundations
+
+- [ ] Network models: Ethernet, IP, TCP, UDP, ICMP, and encapsulation.
+- [ ] IPv4 addressing, subnet masks/CIDR, network and broadcast addresses.
+- [ ] MAC addresses, ARP, and neighbor tables.
+- [ ] Default gateways and routing tables.
+- [ ] Ports, sockets, listeners, and ephemeral ports.
+- [ ] MTU, fragmentation, and path MTU discovery.
+- [ ] TCP handshake/teardown, retransmissions, UDP behavior, and ICMP.
+- [ ] Read packet captures and correlate packets with application behavior.
+
+**Core commands:** ip, ping, tracepath, traceroute, ss, ip neigh, tcpdump, nc.
+
+**Kubernetes connection:** node addresses, Pod CIDRs, Service CIDRs, MTU/CNI issues, listening ports, and connectivity checks.
+
+### Phase 2 — Remote access and file transfer
+
+- [ ] SSH client/server, host keys, authentication, key pairs, agents, and client config.
+- [ ] SSH troubleshooting: DNS, routing, port reachability, host-key mismatch, permissions, authentication, and server logs.
+- [ ] SCP and SFTP file transfer; permissions and ownership.
+- [ ] Telnet as a legacy plaintext protocol and basic TCP-port diagnostic.
+- [ ] Compare Telnet with SSH; explain why Telnet must not be used for secure administration.
+- [ ] Use nc for controlled TCP/UDP connectivity tests.
+
+**Kubernetes connection:** SSH to nodes, remote administration, copying diagnostic artifacts, and distinguishing node access from Pod/Service access.
+
+### Phase 3 — DNS and name resolution
+
+- [ ] Resolver configuration: /etc/hosts, /etc/resolv.conf, NSS.
+- [ ] DNS records: A, AAAA, CNAME, PTR, MX, TXT, and SRV.
+- [ ] Recursive vs authoritative DNS, caching, TTL, and search domains.
+- [ ] Query tools: dig, nslookup, and getent hosts.
+- [ ] Troubleshoot NXDOMAIN, SERVFAIL, timeout, wrong records, and stale cache.
+- [ ] Understand split-horizon DNS and service discovery.
+
+**Kubernetes connection:** CoreDNS, Pod resolver configuration, Service DNS names, headless Services, search paths, and DNS failure diagnosis.
+
+### Phase 4 — Firewalls and traffic control
+
+- [ ] Host firewalls and packet-filtering concepts.
+- [ ] UFW basics and underlying nftables/iptables concepts.
+- [ ] Inbound vs outbound rules, stateful filtering, and allow/deny order.
+- [ ] TCP/UDP ports, ICMP, loopback, interface and source/destination matching.
+- [ ] Inspect rules and counters; test allowed and blocked traffic.
+- [ ] Apply temporary rules with explicit rollback and recovery access.
+- [ ] Understand cloud security groups and network ACLs conceptually.
+
+**Kubernetes connection:** node firewall requirements, control-plane and kubelet ports, CNI traffic, NodePort, LoadBalancer, and NetworkPolicy. These mechanisms are not interchangeable with a host firewall.
+
+### Phase 5 — Routing, NAT, and network segmentation
+
+- [ ] Connected routes, static routes, route metrics, and policy routing.
+- [ ] Forwarding between interfaces and Linux router behavior.
+- [ ] SNAT, DNAT, masquerading, and port forwarding.
+- [ ] VLAN and subnet segmentation concepts.
+- [ ] Diagnose asymmetric routing and return-path failures.
+- [ ] Capture packets on both sides of a router/NAT boundary.
+
+**Kubernetes connection:** Pod-to-Pod routing, egress, Service virtual IPs, NodePort, external traffic, and CNI datapaths.
+
+### Phase 6 — HTTP, TLS, certificates, and proxies
+
+- [ ] HTTP request/response, methods, headers, and status codes.
+- [ ] TLS handshake, trust chains, CA certificates, SAN, expiry, and SNI.
+- [ ] Inspect endpoints with curl and openssl s_client.
+- [ ] Forward proxy vs reverse proxy; explicit vs transparent proxy.
+- [ ] Environment proxy variables and NO_PROXY.
+- [ ] Reverse proxy routing, virtual hosts, and load balancing.
+- [ ] Diagnose certificate, proxy, DNS, and upstream connection errors.
+
+**Kubernetes connection:** Ingress controllers, Gateway API concepts, service meshes, image-pull proxies, API server TLS, and application-to-service traffic.
+
+### Phase 7 — Packet analysis and troubleshooting workflow
+
+- [ ] Capture traffic with tcpdump; read PCAPs with Wireshark where useful.
+- [ ] Filter by interface, host, port, protocol, and direction.
+- [ ] Follow a connection across client, server, and router.
+- [ ] Identify DNS failures, refused connections, timeouts, resets, retransmits, and MTU symptoms.
+- [ ] Build a layered troubleshooting checklist: application → DNS → socket/port → host firewall → route → network path → destination.
+- [ ] Practice fault injection in the isolated lab and restore the baseline.
+
+**Kubernetes connection:** debug from Pod, node, Service, CoreDNS, ingress, and external endpoint layers; use kubectl exec, kubectl run, kubectl get, kubectl describe, and logs as appropriate.
+
+### Phase 8 — Kubernetes networking deep dive
+
+- [ ] Kubernetes network model and Pod networking requirements.
+- [ ] CNI responsibilities and plugin architecture.
+- [ ] Pod-to-Pod communication on same and different nodes.
+- [ ] ClusterIP, NodePort, LoadBalancer, ExternalName, and headless Services.
+- [ ] Service endpoint selection and datapath implementation.
+- [ ] kube-proxy modes and alternatives at a conceptual/practical level.
+- [ ] CoreDNS and service discovery.
+- [ ] Ingress and Gateway API traffic flow.
+- [ ] NetworkPolicy semantics and CNI enforcement.
+- [ ] K3s-specific networking components and configuration.
+- [ ] Troubleshoot API server, kubelet, node, Pod, Service, DNS, and ingress paths.
+
+**Deliverable:** documented packet-flow and troubleshooting guide using the separate Kubernetes lab where practical.
+
+### Phase 9 — Integrated scenarios and operational runbooks
+
+- [ ] SSH works by IP but not hostname.
+- [ ] DNS resolves but application port is unreachable.
+- [ ] Connection refused vs connection timeout.
+- [ ] Firewall silently drops traffic.
+- [ ] Wrong route or missing return route.
+- [ ] Proxy works for one destination but fails for another.
+- [ ] TLS certificate mismatch or expired certificate.
+- [ ] Pod can reach an IP but cannot resolve a Service name.
+- [ ] Pod-to-Pod works on one node but fails across nodes.
+- [ ] Service has no usable endpoints.
+- [ ] Ingress reaches controller but not backend.
+- [ ] MTU-related intermittent connectivity.
+
+**Deliverable:** reusable troubleshooting runbooks with symptoms, diagnostic commands, evidence, root cause, fix, verification, and rollback.
+
+## Standard format for every lab
+
+Each topic should use this structure:
+
+1. **Objective** — what the exercise teaches.
+2. **Concept** — concise explanation and relevant protocol/OSI layer.
+3. **Why it matters for Kubernetes** — concrete operational connection.
+4. **Topology and prerequisites** — hosts, interfaces, addresses, ports, packages.
+5. **Implementation** — exact commands, with host context clearly labeled.
+6. **Validation** — expected result and actual observed output.
+7. **Failure exercise** — introduce one controlled fault.
+8. **Troubleshooting** — commands and interpretation.
+9. **Cleanup / rollback** — restore the original state.
+10. **Findings and limitations** — what was proven and what was not tested.
+11. **Production guidance** — clearly separated from lab implementation.
+
+Never publish private keys, passwords, tokens, sensitive host data, or unredacted captures containing credentials.
+
+## Proposed repository structure
+
+    .
+    ├── README.md
+    ├── docs/
+    │   ├── lab-architecture.md
+    │   ├── environment-inventory.md
+    │   ├── networking-fundamentals.md
+    │   ├── kubernetes-networking-map.md
+    │   └── troubleshooting-methodology.md
+    ├── phases/
+    │   ├── phase-00-lab-baseline/
+    │   ├── phase-01-networking-foundations/
+    │   ├── phase-02-ssh-telnet-scp-sftp/
+    │   ├── phase-03-dns/
+    │   ├── phase-04-firewalls/
+    │   ├── phase-05-routing-nat-segmentation/
+    │   ├── phase-06-http-tls-proxies/
+    │   ├── phase-07-packet-analysis/
+    │   ├── phase-08-kubernetes-networking/
+    │   └── phase-09-integrated-troubleshooting/
+    ├── scripts/
+    │   ├── diagnostics/
+    │   └── setup/
+    ├── diagrams/
+    └── runbooks/
+
+Create phase files as work begins. This tree is proposed organization, not evidence that phases are complete.
+
+## Initial diagnostic command reference
+
+Run on a lab Ubuntu guest and save the output in the Phase 0 inventory:
+
+    hostnamectl
+    uname -a
+    ip -br address
+    ip route
+    ip neigh
+    resolvectl status
+    ss -tulpen
+    sudo ufw status verbose
+
+Some commands may not be installed or applicable on every Ubuntu image. Record that fact rather than silently substituting results.
+
+## Definition of done
+
+- Each roadmap topic has an explanation and a reproducible hands-on exercise.
+- Commands and outputs are captured with host context and date.
+- At least one controlled failure and recovery are demonstrated for major topics.
+- Kubernetes relationships are explained with packet flow and practical diagnostics.
+- Runbooks distinguish DNS, routing, firewall, transport, TLS, proxy, and application-layer failures.
+- Lab facts, untested assumptions, limitations, and production guidance remain clearly separated.
+
+## Working agreement for future lab sessions
+
+Proceed one phase and one test at a time. Before making network changes, capture the baseline and prepare rollback steps. After each successful test, update the relevant Markdown file with exact commands, actual results, interpretation, and cleanup. Do not mark a phase complete until its evidence is documented.
