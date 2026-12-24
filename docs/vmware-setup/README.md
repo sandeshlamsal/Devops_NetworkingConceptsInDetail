@@ -237,3 +237,83 @@ Before assigning a subnet to a new VMware network:
 5. Configure one network at a time and verify the host and guest routes afterward.
 
 The actual route output above is a baseline snapshot from 2026-12-24. Re-run the checks before implementation because DHCP leases, Tailscale peers, VPNs, and interface state may have changed.
+
+
+### Q: If my home gateway is `192.168.1.254`, how can the Mac also reach the different `100.64.0.0/10` network?
+
+This is possible because a computer can have multiple network interfaces and multiple routes at the same time. The home router is the gateway for the home LAN and ordinary internet traffic; it is not required to be the gateway for every network the Mac can reach.
+
+In the 2026-12-24 capture:
+
+- The Mac's home/Wi-Fi address was `192.168.1.76` on `en0`.
+- The home LAN was `192.168.1.0/24`.
+- The home router/default gateway was `192.168.1.254` on `en0`.
+- Tailscale installed a route for `100.64.0.0/10` through the virtual tunnel interface `utun4`.
+- The Mac's Tailscale address was `100.70.107.122`.
+- The iPhone Tailscale peer shown in the route table was `100.127.71.73`.
+
+These are two different network paths:
+
+```text
+HOME LAN / NORMAL INTERNET PATH
+
+Mac
+192.168.1.76
+    |
+    | en0 (Wi-Fi)
+    v
+Home router / default gateway
+192.168.1.254
+    |
+    v
+Internet
+
+
+TAILSCALE OVERLAY PATH
+
+Mac's Tailscale interface
+100.70.107.122
+    |
+    | utun4 (virtual tunnel)
+    v
+Tailscale encrypted transport
+    |
+    v
+iPhone's Tailscale address
+100.127.71.73
+```
+
+When the Mac sends a packet to `100.127.71.73`, macOS checks the routing table. The destination belongs to `100.64.0.0/10`, so the more-specific Tailscale route through `utun4` is selected instead of the ordinary default route through `192.168.1.254`.
+
+Tailscale then transports the traffic to the peer. Depending on connectivity, the encrypted transport may travel directly between peers or through a relay. If it travels over the internet, the home router can carry the underlying encrypted packets as ordinary internet traffic. The router does not need a route for the inner Tailscale destination `100.127.71.73`; Tailscale handles that virtual destination inside its overlay.
+
+**Important distinction:**
+
+- `192.168.1.254` is a gateway on the physical home LAN.
+- `utun4` is a virtual tunnel interface used by Tailscale.
+- `100.64.0.0/10` is Tailscale's address range in this setup.
+- The physical network provides connectivity for the tunnel; the overlay provides the virtual addressing and peer routing.
+
+A useful analogy: the home router is the road that provides access to the outside world, while Tailscale is a private, encrypted route carried over that connectivity. The two address spaces do not need to be the same.
+
+#### How to verify the selected path on macOS
+
+Run these read-only commands:
+
+```bash
+# Check the route to the iPhone's Tailscale IP
+route -n get 100.127.71.73
+
+# Check the route to another device on the home LAN
+route -n get 192.168.1.84
+
+# Check the route to a public internet IP
+route -n get 1.1.1.1
+
+# Review all IPv4 routes
+netstat -rn -f inet
+```
+
+Compare the returned `interface` and gateway values. The first destination should use the Tailscale path when that route is active; the home-LAN destination should use `en0`; a public internet destination normally uses the active default-route policy.
+
+**Lab learning:** This is why VMware subnet planning must account for more than the Mac's Wi-Fi subnet. A virtual machine network can coexist with the home LAN and Tailscale, but its subnet must not overlap with either one or with routes introduced by work VPNs or other virtual networks.
