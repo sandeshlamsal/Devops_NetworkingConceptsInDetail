@@ -56,6 +56,22 @@ A checksum comparison helps detect:
 
 This reduces the chance of troubleshooting an installer problem caused by damaged media. It is also a basic habit for handling operating-system images and other important software artifacts.
 
+## Q: Why is checksum verification important before installing an operating systems ISO?
+
+A bootable ISO is trusted installation media: the installer may partition disks, create users, install system packages, and establish the starting state of a server or lab. Before allowing a VM to boot from it, we want evidence that the file is the exact release artifact we intended to download.
+
+Checksum verification is important for several reasons:
+
+1. **Detect download damage.** Network interruptions, storage problems, or other transfer errors can leave a file incomplete or altered. A matching SHA-256 digest is strong evidence that the local bytes match the published file.
+2. **Detect unexpected changes.** If the ISO is modified after download, recalculating its digest will produce a different value with overwhelming probability.
+3. **Reduce installation troubleshooting.** If the installer behaves unexpectedly, a verified ISO helps rule out a damaged or substituted installation image as the cause.
+4. **Support software supply-chain security.** Verifying the checksum against an authenticated publisher manifest helps establish that the image matches the release artifact Ubuntu published—not merely a file with a plausible name.
+5. **Make the process repeatable and auditable.** Recording the release, architecture, source, digest, and verification result lets us confirm exactly which installation media was used later.
+
+**Important distinction:** a locally calculated checksum is not proof by itself. It becomes useful for verification when compared with the expected digest from a trusted source. A signed checksum manifest adds publisher authentication: first validate the manifest's signature with a trusted Ubuntu signing key, then compare the ISO with the digest in that manifest.
+
+For this VMware lab, the practical rule is: **calculate locally → authenticate Ubuntu's checksum manifest → compare the ISO → only then use the ISO as installation media.** Until the last two checks are completed, record the ISO as inspected but not fully verified.
+
 **Important:** calculating a SHA-256 value locally is only the first half of verification. The value must be compared with a trusted checksum published by Ubuntu. For stronger authenticity assurance, verify Ubuntu's signed checksum manifest using Ubuntu's signing key. A hash copied from an untrusted location could be replaced along with a malicious file.
 
 ## Q: What did our Ubuntu ISO inspection show on 2026-12-24?
