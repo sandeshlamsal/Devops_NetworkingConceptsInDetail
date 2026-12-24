@@ -567,3 +567,107 @@ Internet
 - Do not reset VMware virtual networks or change macOS host networking as part of this design without separate review and approval.
 
 **Status:** The topology and addresses in this Q&A are a design recommendation only. The VMware NAT subnet has not yet been selected, configured, or connectivity-tested.
+
+
+### Q&A: What are network interfaces (eth0, ens160, en0, utun4), why are they important, and how are they created?
+
+A **network interface** is an operating-system-visible connection through which a computer sends and receives network traffic. An interface may represent a physical network adapter, a virtual adapter or tunnel, or a local loopback connection.
+
+#### Common interface names
+
+| Name | Common meaning | Example |
+|---|---|---|
+| `eth0` | Traditional Linux Ethernet interface name | Linux VM |
+| `ens160` | Linux predictable Ethernet interface name | Some VMware Linux VMs |
+| `enp0s3` | Linux predictable name based on PCI location | Some VirtualBox Linux VMs |
+| `en0` | macOS network interface name | Mac Wi-Fi or Ethernet, depending on hardware mapping |
+| `utun4` | macOS virtual tunnel interface | VPN or Tailscale tunnel |
+| `lo` / `lo0` | Loopback interface | Local host communication (`127.0.0.1`) |
+| `vmnet8` | VMware virtual NAT network interface/network | VMware NAT networking |
+
+Names are operating-system and configuration dependent. Linux VPN interfaces may use names such as `tun0` or `wg0`; macOS commonly uses `utunN` for tunnel interfaces. A VMware network name such as `vmnet8` describes VMware's virtual network and should not be assumed to be the guest VM's own interface name.
+
+#### How interfaces are created
+
+**Physical interfaces:** The computer has a physical network adapter (for example, a Wi-Fi or Ethernet controller). Firmware and the operating system detect the hardware; the operating system loads a suitable driver and exposes a network interface.
+
+**Virtual interfaces:** Software or the operating system creates or exposes a virtual connection. Examples include:
+- VMware virtual networking for NAT and host-only networks.
+- A virtual network adapter presented to a guest VM by the hypervisor. The guest operating system detects that virtual hardware and creates its own interface (for example, `ens160` or `eth0`).
+- VPN software creating a tunnel interface, such as macOS `utun4` or Linux `tun0`/`wg0`.
+- The operating system's loopback interface (`lo0` on macOS, commonly `lo` on Linux).
+
+#### Example: the Mac's observed interfaces
+
+From the host inspection in this lab:
+
+| Interface | Role in the observed setup |
+|---|---|
+| `en0` | Mac's home-network interface; observed IPv4 address `192.168.1.76` |
+| `utun4` | Tailscale/VPN tunnel interface used for the `100.64.0.0/10` route in the captured routing table |
+| `lo0` | Loopback interface for local host communication |
+
+Interface names and assignments can vary after reboot, hardware changes, or software/network configuration changes. The `utun4` observation describes the captured host state, not a guarantee that Tailscale will always use that exact numbered interface.
+
+#### How the operating system uses an interface
+
+The routing table determines the next hop and outgoing interface for a destination. For example, the captured Mac routing table contained a route for `100.64.0.0/10` through `utun4`. Traffic to a Tailscale peer in that range therefore uses the tunnel route rather than the ordinary home-LAN default route. Traffic to a home-LAN device such as `192.168.1.84` uses the connected `192.168.1.0/24` route on `en0`.
+
+An interface can have one or more IP addresses, link state, and other configuration. Having an interface does not by itself guarantee connectivity: the interface must be operational and appropriately configured, and routing/firewall settings must permit the desired traffic.
+
+#### Important distinctions
+
+| Concept | Meaning |
+|---|---|
+| Network adapter | Physical or virtual hardware providing a network connection |
+| Network interface | Operating system's representation of a network connection |
+| IP address | Logical address configured on an interface |
+| Route | Rule used to select a next hop and outgoing interface |
+
+Example guest VM path (illustrative, not yet configured in this lab):
+
+```text
+VMware virtual network adapter
+        |
+        v
+Guest Linux interface (e.g. ens160)
+        |
+        v
+Guest IP address (e.g. 172.20.10.10/24)
+        |
+        v
+Default route via VMware NAT gateway (example 172.20.10.2)
+        |
+        v
+VMware NAT network/service
+        |
+        v
+Mac host network and home gateway
+```
+
+#### Commands to inspect interfaces
+
+On macOS:
+
+```bash
+ifconfig
+networksetup -listallhardwareports
+netstat -rn -f inet
+```
+
+On Linux (for example, inside an Ubuntu VM):
+
+```bash
+ip link show
+ip addr show
+ip route
+```
+
+Useful Linux administration commands (replace `eth0` with the actual interface name shown by `ip link`):
+
+```bash
+ip link set eth0 up
+ip link set eth0 down
+```
+
+**Lab learning point:** The hypervisor presents virtual network hardware to the VM; the guest operating system detects it and creates an interface; DHCP or static configuration supplies IP settings; and the routing table selects the interface used to reach each destination.
