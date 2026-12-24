@@ -108,7 +108,90 @@ Then compare the published digest with the locally calculated digest. They must 
 You can also let macOS check the file against the manifest:
 
 ```bash
-shasum -a 256 -c SHA256SUMS --ignore-missing
+grep '  ubuntu-26.04.1-live-server-amd64.iso
+```
+
+Expected successful result for the target ISO:
+
+```text
+ubuntu-26.04.1-live-server-amd64.iso: OK
+```
+
+Run the check from the directory containing both the ISO and the manifest, or adjust the manifest's file paths accordingly. Filtering the manifest first ensures that only the target ISO entry is checked. If the grep command returns no line, stop and obtain the correct manifest for the exact Ubuntu release; do not compare against a different release or architecture.
+
+## Q: What does GPG signature verification add?
+
+A checksum manifest proves that the ISO matches the digest in that manifest. But if an attacker could replace both the ISO and the manifest, a plain checksum comparison alone would not establish that the manifest came from Ubuntu.
+
+Ubuntu publishes a detached signature for its checksum manifest (commonly `SHA256SUMS.gpg`). GPG can verify that signature against a trusted Ubuntu signing key.
+
+The high-level verification chain is:
+
+1. Obtain the ISO, checksum manifest, and detached signature from Ubuntu's official release source.
+2. Verify the manifest's signature using the appropriate trusted Ubuntu release signing key.
+3. Check the ISO against the now-authenticated manifest with `shasum -a 256 -c`.
+
+Follow Ubuntu's current official verification instructions for key fingerprints and keyring setup. Do not trust a signing key merely because it was downloaded alongside the ISO; confirm its fingerprint through an independent official Ubuntu channel.
+
+## Q: Is a checksum the same as a digital signature?
+
+No.
+
+| Checksum / hash | Digital signature |
+|---|---|
+| Calculates a digest from file contents. | Uses a private signing key to sign data (commonly the checksum manifest). |
+| Detects differences when compared with a trusted expected digest. | Helps establish that the signed manifest was produced by the holder of the corresponding private key and was not altered. |
+| Does not identify who published the digest. | Can be checked using the publisher's trusted public key. |
+
+For trusted software-download verification, use both: authenticate the publisher's signed manifest, then compare the ISO to the manifest.
+
+## Q: Does running `file` verify the ISO's integrity?
+
+No. The `file` command identifies a file's format based on its contents and signatures. It helps confirm that the downloaded file looks like a bootable ISO image, but it does not prove that every byte is intact or that the file came from Ubuntu.
+
+Use the checks for different purposes:
+
+| Command | What it tells us |
+|---|---|
+| `ls -lh "$ISO"` | File exists and shows its size and timestamp. |
+| `file "$ISO"` | Recognized file type and some boot/image metadata. |
+| `shasum -a 256 "$ISO"` | Calculates the local SHA-256 digest. |
+| `shasum -a 256 -c SHA256SUMS --ignore-missing` | Compares the local file with entries in the supplied manifest. |
+| `gpg --verify SHA256SUMS.gpg SHA256SUMS` | Verifies the manifest's detached signature, provided the signing key is trusted. |
+
+## Q: What should we record before using an ISO in VMware?
+
+Record:
+- exact ISO filename and full path;
+- OS release and architecture;
+- file size;
+- local SHA-256 digest;
+- source URL / official release page;
+- whether the official checksum comparison passed;
+- whether the signed checksum manifest was verified;
+- date of verification.
+
+Do not describe a checksum as "verified" unless it was compared against a trusted expected digest. Keep the local calculation and publisher verification as separate checklist items.
+
+## Current ISO verification record
+
+| Item | Status / observed value |
+|---|---|
+| ISO | `ubuntu-26.04.1-live-server-amd64.iso` |
+| Local path | `~/Downloads/ubuntu-26.04.1-live-server-amd64.iso` |
+| Release / architecture identified by `file` | Ubuntu Server 26.04.1 LTS, AMD64 |
+| Size | 2.7 GB |
+| ISO format recognition | PASS — ISO 9660, bootable |
+| Local SHA-256 calculation | PASS |
+| Local SHA-256 | `cc8a95cde20f6ced61a322420de00f10cc3c90ced545daa46cb9c1a117f1d927` |
+| Comparison with official Ubuntu SHA256SUMS | PENDING |
+| GPG verification of official checksum manifest | PENDING |
+| Used to install a VMware guest | NOT YET — guest installation has not started |
+
+## Lab safety note
+
+Only attach installation media after confirming it is the intended release and architecture. Keep the ISO separate from the VM's virtual hard disk. Do not delete or overwrite the source ISO as part of VM teardown unless that cleanup is separately intended.
+ SHA256SUMS | shasum -a 256 -c
 ```
 
 Expected successful result for the target ISO:
