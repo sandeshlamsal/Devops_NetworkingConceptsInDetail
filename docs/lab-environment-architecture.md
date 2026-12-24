@@ -212,3 +212,32 @@ Phase 0 is complete only when:
 - No changes have been made to the existing K3s lab.
 
 **Next action:** perform Phase 0 inventory on the Mac and choose the isolated VMware network before creating or configuring guests.
+
+
+## VMware NAT connectivity model (planned)
+
+The proposed initial VM internet-access design is VMware NAT (`vmnet8`) using a dedicated private subnet that does not overlap the Mac's home LAN or existing VPN/Tailscale routes.
+
+Observed host baseline:
+- Mac home-LAN address: `192.168.1.76` on `en0`.
+- Home router/default gateway: `192.168.1.254`.
+- Home LAN: `192.168.1.0/24`.
+
+Illustrative design only (not configured):
+- VMware NAT subnet: `172.20.10.0/24`.
+- Example VM address: `172.20.10.10/24`.
+- Example VMware NAT gateway: `172.20.10.2`.
+
+Expected outbound flow:
+
+```text
+VM private address
+  -> VMware NAT gateway/service (vmnet8)
+  -> Mac host network
+  -> home router (192.168.1.254)
+  -> Internet
+```
+
+VMware NAT translates the VM's source address/port for traffic leaving the virtual subnet and tracks the connection so replies can be returned to the originating VM. The home router may then perform its own NAT translation for internet access; this two-stage arrangement is commonly called double NAT. The home router does not normally need a route to the VM's private NAT subnet.
+
+This is a design recommendation, not an implemented state. Before creating VMs, inspect VMware's existing network configuration, check for subnet overlap (including VPN/Tailscale routes), and record the actual NAT gateway and DHCP pool. See [VMware setup Q&A](../vmware-setup/README.md) for the detailed NAT packet walkthrough, NAT vs bridged vs host-only comparison, and guest verification commands.
