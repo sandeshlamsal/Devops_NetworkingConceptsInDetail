@@ -182,9 +182,6 @@ Some public destinations block ICMP. If ping fails, use the HTTPS test below rat
 
 ### 4.4 Test guest DNS
 
-```get-dummy
-```
-
 Use the available resolver utility:
 
 ```bash
