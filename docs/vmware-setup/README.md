@@ -764,3 +764,175 @@ curl -I https://google.com
 If the IP connectivity test succeeds but the hostname/HTTPS test fails, investigate DNS and TLS/connectivity separately. A successful ping is not required for every internet destination because some destinations block ICMP.
 
 **Lab status:** This section documents the recommended NAT design and expected packet flow only. VMware NAT has not yet been configured or connectivity-tested. Before implementation, inspect the current VMware `networking` file and `vmnet8` settings, check for subnet overlap with the Mac's LAN and Tailscale routes, and confirm the actual NAT gateway and DHCP pool. Do not assume the example values above are active.
+
+
+## VMware command reference — macOS host
+
+This section is a practical command reference for inspecting and managing VMware Fusion. Commands are grouped by purpose and identify whether they are read-only or can change VM/network state.
+
+### Set reusable paths
+
+Run these in the Mac terminal. Quoting the application path is important because `VMware Fusion.app` contains spaces.
+
+```bash
+VMRUN="/Applications/VMware Fusion.app/Contents/Library/vmrun"
+VMNET="/Applications/VMware Fusion.app/Contents/Library/vmnet-cli"
+VMNETCFG="/Applications/VMware Fusion.app/Contents/Library/vmnet-cfgcli"
+```
+
+### 1. VMware Fusion and VM inventory
+
+| Command | Use case | Effect |
+|---|---|---|
+| `"$VMRUN" -v` | Display the installed `vmrun` version. | Read-only |
+| `"$VMRUN" -T fusion list` | List VMs currently running under VMware Fusion. | Read-only |
+| `find "$HOME/Virtual Machines.localized" -maxdepth 2 -name "*.vmwarevm" -print` | Find VM bundle directories in the usual Fusion VM location. | Read-only |
+| `du -sh "$HOME/Virtual Machines.localized"` | Estimate disk space used by that VM directory. | Read-only |
+
+A VM bundle (for example, `Ubuntu.vmwarevm`) contains the VM configuration and may contain virtual disks, snapshots, and supporting files. A VM can be powered off and still exist on disk; therefore, compare the running-VM list with the filesystem inventory.
+
+### 2. VM lifecycle with `vmrun`
+
+Use the exact path to the VM's `.vmx` file. Replace the example path below with the actual path on this Mac.
+
+```bash
+# List running VMs
+"$VMRUN" -T fusion list
+
+# Start a VM with its console
+"$VMRUN" -T fusion start "/path/to/VM.vmwarevm/VM.vmx"
+
+# Start a VM without opening its console
+"$VMRUN" -T fusion start "/path/to/VM.vmwarevm/VM.vmx" nogui
+
+# Request a graceful guest shutdown (requires VMware Tools)
+"$VMRUN" -T fusion stop "/path/to/VM.vmwarevm/VM.vmx" soft
+
+# Force power off (data-loss risk; use only when necessary)
+"$VMRUN" -T fusion stop "/path/to/VM.vmwarevm/VM.vmx" hard
+
+# Suspend a running VM
+"$VMRUN" -T fusion suspend "/path/to/VM.vmwarevm/VM.vmx" soft
+```
+
+**Caution:** `start`, `stop`, and `suspend` change VM state. Prefer a guest OS shutdown or `stop ... soft` before a forced power-off. A hard stop is comparable to removing power and can cause guest filesystem or application recovery on the next boot.
+
+Other useful `vmrun` operations (check the installed version's help for exact syntax and supported options):
+
+- `listSnapshots` — list snapshots for a VM.
+- `snapshot` — create a snapshot.
+- `deleteSnapshot` — delete a snapshot.
+- `getGuestIPAddress` — query a guest IP address when VMware Tools and guest state permit it.
+- `checkToolsState` — check VMware Tools state.
+- `readVariable` / `writeVariable` — read or write supported VM variables.
+
+Do not use snapshot deletion or VM deletion commands as routine cleanup without confirming the target VM and backup requirements.
+
+### 3. VMware virtual-network inspection
+
+```bash
+# Show help/options supported by this installed VMware release
+"$VMNET" --help
+"$VMNETCFG" --help
+
+# Read the global VMware virtual-network configuration
+sudo cat "/Library/Preferences/VMware Fusion/networking"
+
+# Inspect saved VMnet configuration files
+sudo find "/Library/Preferences/VMware Fusion/vmnet1" -maxdepth 3 -type f -print
+sudo find "/Library/Preferences/VMware Fusion/vmnet8" -maxdepth 3 -type f -print
+
+# Read the DHCP and NAT configuration
+sudo cat "/Library/Preferences/VMware Fusion/vmnet1/dhcpd.conf"
+sudo cat "/Library/Preferences/VMware Fusion/vmnet8/dhcpd.conf"
+sudo cat "/Library/Preferences/VMware Fusion/vmnet8/nat.conf"
+```
+
+Use these commands to identify:
+- Whether VMnet1 (commonly host-only) and VMnet8 (commonly NAT) are enabled in the saved configuration.
+- The configured subnet and netmask.
+- DHCP dynamic address pools and fixed MAC-to-IP reservations.
+- The NAT gateway and host-side virtual adapter address.
+
+**Important:** A saved configuration file proves that settings are present on disk; it does not prove that the virtual network is currently running.
+
+### 4. macOS network and VMware service checks
+
+```bash
+# Show interfaces and their addresses/state
+ifconfig
+
+# Show only VMware vmnet interfaces, if present
+ifconfig | grep -A 5 -E '^vmnet[0-9]+:'
+
+# Show IPv4 routes
+netstat -rn -f inet
+
+# Ask macOS which route it would use for a destination
+route -n get 172.16.204.2
+route -n get 1.1.1.1
+
+# Show processes whose names/paths match VMware networking
+ps aux | grep -E '[v]mnet|[v]mware'
+
+# Show VMware-related launch daemons and registered launchd jobs
+ls -la /Library/LaunchDaemons | grep -i vmware
+sudo launchctl list | grep -i vmware
+
+# Show physical hardware port mapping and macOS network service order
+networksetup -listallhardwareports
+networksetup -listnetworkserviceorder
+```
+
+These checks help distinguish configuration on disk from active interfaces, routes, and processes. A missing `vmnet*` interface or route is evidence that the network is not currently visible/active in that inspection, but investigate service state and VMware's own configuration before attempting repair.
+
+### 5. VMware networking utilities — caution
+
+The Fusion application includes utilities such as `vmnet-cli`, `vmnet-cfgcli`, `vmnet-natd`, `vmnet-dhcpd`, and `vmnet-bridge`.
+
+- Use `vmnet-cli --help` and `vmnet-cfgcli --help` to inspect the options supported by the installed Fusion release.
+- Do not copy network-reset, configure, stop, or start options from a different Fusion version without checking the local help and understanding their effects.
+- Do not launch `vmnet-natd` or `vmnet-dhcpd` manually as a troubleshooting shortcut. VMware manages these components as part of its virtual-network service lifecycle.
+- Do not edit the generated “DO NOT MODIFY SECTION” of a VMware DHCP configuration file.
+- Back up relevant configuration and capture the existing state before any approved network change.
+
+### 6. Quick read-only diagnostic collection
+
+This compact block gathers a useful baseline before creating VMs or changing virtual networks:
+
+```bash
+echo "===== VMWARE RUNNING VMS ====="
+"$VMRUN" -T fusion list
+
+echo
+echo "===== VMWARE NETWORK CONFIG ====="
+sudo cat "/Library/Preferences/VMware Fusion/networking"
+
+echo
+echo "===== VMNET INTERFACES ====="
+ifconfig | grep -A 5 -E '^vmnet[0-9]+:' || true
+
+echo
+echo "===== IPV4 ROUTES ====="
+netstat -rn -f inet
+
+echo
+echo "===== VMWARE NETWORK PROCESSES ====="
+ps aux | grep -E '[v]mnet|[v]mware'
+
+echo
+echo "===== VMWARE NETWORK CONFIG FILES ====="
+sudo find "/Library/Preferences/VMware Fusion/vmnet1" "/Library/Preferences/VMware Fusion/vmnet8" -maxdepth 3 -type f -print
+```
+
+### Lab-specific observation — 2026-12-24
+
+During the current rebuild inspection:
+- The Fusion application contained `vmrun`, `vmware-vmx`, `vmnet-cli`, `vmnet-cfgcli`, `vmnet-natd`, `vmnet-dhcpd`, and other networking utilities.
+- The saved global configuration enabled DHCP and virtual adapters for VMnet1 and VMnet8, and enabled NAT for VMnet8.
+- VMnet1 was configured as `172.16.249.0/24`; VMnet8 was configured as `172.16.204.0/24`.
+- VMnet8's saved NAT gateway was `172.16.204.2`, host adapter `172.16.204.1`, and DHCP pool `172.16.204.128–172.16.204.254`. Old fixed DHCP reservations for the former K3s nodes and API load balancer remained in the file.
+- The inspection did not show a `vmnet1` or `vmnet8` interface, a VMware NAT/DHCP process, or a connected route for either old subnet. Route lookups for `172.16.204.2` and `172.16.249.1` selected the Mac's default route via `en0` and `192.168.1.254`.
+- No VMware network reset or host-network modification was performed.
+
+These are dated observations from the supplied terminal output, not a guarantee of the current state. The existing VMware network settings have not yet been restarted, repaired, or selected for the rebuilt lab.
