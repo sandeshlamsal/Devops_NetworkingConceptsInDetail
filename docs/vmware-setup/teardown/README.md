@@ -110,7 +110,7 @@ The full VMX list is recorded in section 3.
 | 5 | Inspect VM bundles, VMX files, virtual disks, and snapshot metadata | Complete — seven bundles and their contents inventoried; 50G before deletion |
 | 6 | Delete the seven VM bundles and their contained virtual disks/snapshots | Complete — user typed `DELETE`; all seven exact bundles removed |
 | 7 | Verify no VM bundles or VMX files remain in the target lab directory | Complete — no bundle paths printed; directory usage 32K |
-| 8 | Verify VMware Fusion remains installed and macOS Remote Login/Tailscale remain available | Pending — not yet rechecked after teardown |
+| 8 | Verify VMware Fusion remains installed and macOS Remote Login/Tailscale remain available | Partially verified — Fusion app exists; Remote Login On; Tailscale status command works and shows iPhone active; client/server version mismatch warning observed |
 
 **Execution evidence (2026-12-24):** `vmrun list` reported `Total running VMs: 0` before deletion. The seven exact bundles were then listed, the user explicitly entered `DELETE`, and the removal loop completed for all seven. The final `find "$VM_DIR" -maxdepth 1 -type d -name "*.vmwarevm" -print` produced no paths. `du -sh "$VM_DIR"` reported `32K`. The graceful-stop attempts reported that each VM was not powered on; this was consistent with the zero-running-VM verification, not a failed shutdown of a running guest. The home-directory scan found no additional `.vmwarevm` bundles. Three `.vmx` files under `~/.Trash/VMware Fusion.app/Contents/Resources/` were identified as VMware application template/importer files and were deliberately left untouched.
 
@@ -170,7 +170,34 @@ The VM deletion portion is complete. Overall host cleanup remains subject to the
 - macOS Remote Login remains On, unless the user changes it separately.
 - Tailscale and host networking remain untouched and functional.
 
-## 9. Rebuild boundary
+## 9. Post-deletion host verification (2026-12-24)
+
+The user ran the following checks after VM deletion:
+
+~~~~bash
+ls -ld "/Applications/VMware Fusion.app"
+sudo systemsetup -getremotelogin
+tailscale status
+find "$HOME/Virtual Machines.localized" -maxdepth 1 -type d -name "*.vmwarevm" -print
+du -sh "$HOME/Virtual Machines.localized"
+~~~~
+
+Observed results:
+
+| Check | Result |
+|---|---|
+| VMware Fusion application path | Present: `/Applications/VMware Fusion.app` |
+| macOS Remote Login | On |
+| Tailscale CLI | Runs and returns status |
+| Tailscale Mac client/server versions | Warning: client `1.96.4-t41cb72f27` differs from tailscaled server `1.106.4-t88274021a-g0d21e28df` |
+| Tailscale iPhone peer | Listed active; direct connection shown from `192.168.1.213:41641` |
+| Old K3s worker peer | Listed offline; last seen 5 days ago |
+| Remaining VM bundles in target directory | None printed |
+| Target directory usage | 32K |
+
+The Tailscale version warning is recorded as an observation, not treated as a confirmed connectivity failure. The old worker peer is expected to be offline after its VM was deleted. Tailscale should be checked/updated separately if needed; do not remove or reset Tailscale as part of this VMware VM teardown.
+
+## 10. Rebuild boundary
 
 After teardown verification, create a new VMware setup baseline before deploying guests:
 
