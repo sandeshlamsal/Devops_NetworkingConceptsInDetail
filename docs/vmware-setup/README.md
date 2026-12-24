@@ -485,3 +485,85 @@ ipconfig getpacket en0
 The first shows the current IPv4 address on `en0`; the second displays DHCP lease information when available.
 
 **Lab planning rule:** Plan the subnet, DHCP pool, static/reserved addresses, subnet mask, and default gateway together. Do not assume the example pool above matches the actual home router.
+
+
+### Q&A: Which subnet should a VMware VM use to reach the home Internet Gateway, and how does NAT connect the networks?
+
+**Recommended design for this lab: VMware NAT networking (normally `vmnet8`) with a separate private subnet.**
+
+The Mac's observed home-network configuration is:
+
+| Component | Observed value |
+|---|---|
+| Mac Wi-Fi interface | `en0` |
+| Mac home-LAN IPv4 address | `192.168.1.76` |
+| Home LAN | `192.168.1.0/24` |
+| Home router / default gateway | `192.168.1.254` |
+
+Keep the home LAN unchanged. A VMware NAT VM does **not** need an address in `192.168.1.0/24`. It can use a separate private subnet behind VMware's virtual NAT service.
+
+#### Proposed example topology (not yet configured or verified)
+
+Use `172.20.10.0/24` as a candidate VMware NAT subnet, only after checking that it does not overlap with existing host, VPN/Tailscale, or VMware routes and networks.
+
+| Component | Example address | Purpose |
+|---|---|---|
+| VMware NAT network | `172.20.10.0/24` | Private VM subnet |
+| VMware NAT gateway | `172.20.10.2` | VM's default gateway (example only) |
+| Example VM | `172.20.10.10` | VM address (could instead be assigned by VMware DHCP) |
+| Example DHCP pool | `172.20.10.100–172.20.10.200` | Dynamic VM address pool (example only) |
+| Mac on home LAN | `192.168.1.76` | Host's physical/Wi-Fi address |
+| Home router | `192.168.1.254` | Mac's home-LAN default gateway |
+
+The example gateway and DHCP pool are proposed values, not facts about the current VMware configuration. VMware NAT network settings determine the actual subnet, gateway, and DHCP pool.
+
+#### How NAT maps the VM network to the home network
+
+1. The VM sends an outbound packet to a destination outside its local subnet.
+2. The VM sends it to its configured default gateway on the VMware NAT network.
+3. VMware's NAT service translates the VM's private source address (for example, `172.20.10.10`) to an address on the Mac's reachable network as it forwards the traffic.
+4. The Mac sends the resulting traffic through its home-network route, normally via `192.168.1.254`.
+5. Replies return through the home network and VMware NAT tracks the connection and forwards the response to the VM.
+
+This is address translation and forwarding; it does not mean the VM has joined the physical home LAN. The home router normally sees traffic originating from the Mac-side connection, not a directly attached `172.20.10.x` VM. Exact translation details depend on VMware's NAT implementation and configuration.
+
+Text topology:
+
+```text
+VM: 172.20.10.10/24
+Default gateway: VMware NAT gateway (example 172.20.10.2)
+        |
+        v
+VMware NAT network (vmnet8; proposed 172.20.10.0/24)
+        |
+        v
+VMware NAT service on the Mac
+        |
+        v
+Mac home-LAN interface en0: 192.168.1.76
+        |
+        v
+Home router / Internet Gateway: 192.168.1.254
+        |
+        v
+Internet
+```
+
+#### NAT compared with bridged and host-only networking
+
+| VMware mode | VM network placement | Typical internet behavior |
+|---|---|---|
+| NAT (`vmnet8`) | Separate private VMware subnet | Outbound access through the Mac's network using NAT |
+| Bridged (`vmnet0`) | VM appears as another device on the physical LAN | VM obtains/uses a home-LAN address and uses the home router directly |
+| Host-only (`vmnet1`) | Private network between host and VMs | No internet by default; additional routing/NAT would be needed |
+
+**Why NAT is the recommended starting point:** it keeps lab VM addresses separate from the home LAN, avoids requiring a separate home-router DHCP lease for every VM, and normally allows outbound internet access for package downloads and updates. Bridged networking is useful when a VM must be directly reachable as a peer on the home LAN. Host-only is useful for isolated lab segments.
+
+#### Important checks before configuring the proposed subnet
+
+- Inspect the current VMware `networking` configuration and `vmnet1`/`vmnet8` files.
+- Check the host route table and existing VMware/Tailscale routes for overlap with `172.20.10.0/24`.
+- Confirm the actual NAT gateway and DHCP range in VMware settings rather than assuming the example values.
+- Do not reset VMware virtual networks or change macOS host networking as part of this design without separate review and approval.
+
+**Status:** The topology and addresses in this Q&A are a design recommendation only. The VMware NAT subnet has not yet been selected, configured, or connectivity-tested.
