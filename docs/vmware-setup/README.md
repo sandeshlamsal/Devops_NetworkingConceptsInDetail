@@ -357,3 +357,24 @@ networksetup -getinfo Wi-Fi
 A DHCP-assigned address is leased, so it is not automatically guaranteed to remain the same forever. A router can often be configured with a DHCP reservation that consistently offers the same address to the Mac's network interface. That is different from manually configuring a static IP on the Mac.
 
 **Lab note:** `192.168.1.76` is the observed address in this host snapshot. Do not assume it is permanent. Check the current address before using it in VMware lab configuration, and avoid assigning a lab VM an address that conflicts with the home LAN or its DHCP pool.
+
+
+## Q&A: Who provides the DHCP server on a home network?
+
+In a typical home network, the **home router provides the DHCP server service**. The DHCP server is software included in the router's firmware. The router's administrator or setup process enables and configures it; it is not dynamically created by the Mac.
+
+The Mac is a **DHCP client**. Its Wi-Fi interface already has a MAC address (a link-layer hardware identifier). When it joins the LAN, it sends a DHCP request. The router's DHCP server identifies the requesting client using information such as the MAC address and/or DHCP client identifier, selects an available address from its configured pool, and leases that IP address to the client.
+
+Example only (not a verified configuration of this user's router):
+
+- Router/DHCP server: `192.168.1.254`
+- Example DHCP pool: `192.168.1.100–192.168.1.200`
+- Mac's observed address in the host snapshot: `192.168.1.76`
+
+The example pool is illustrative. The observed Mac address does not prove the router's actual DHCP pool or prove that the router itself is the DHCP server; a separate DHCP server could also serve the LAN. To identify the actual DHCP server, inspect the DHCP packet information with:
+
+```bash
+ipconfig getpacket en0
+```
+
+Look for the DHCP server identifier (often shown as `server_identifier`). This identifies the server that issued the lease. A DHCP reservation can associate a client with a consistent address; otherwise, the leased address can change over time.
