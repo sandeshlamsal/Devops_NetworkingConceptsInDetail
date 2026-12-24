@@ -378,3 +378,44 @@ ipconfig getpacket en0
 ```
 
 Look for the DHCP server identifier (often shown as `server_identifier`). This identifies the server that issued the lease. A DHCP reservation can associate a client with a consistent address; otherwise, the leased address can change over time.
+
+
+## Q&A: Who configures DNS — the ISP or router manufacturer?
+
+Both may be involved, but they have different roles.
+
+- **Router manufacturer:** builds DNS-related capabilities into the router firmware. The router may provide DNS forwarding/proxy service for devices on the LAN.
+- **ISP:** often supplies the upstream DNS resolver addresses when it provisions or configures the internet service/router. Some ISPs manage the router remotely.
+- **Router administrator:** can often choose different upstream resolvers or configure the router to use ISP-provided, public, or private DNS.
+- **Public DNS providers:** services such as Google Public DNS (`8.8.8.8`) and Cloudflare DNS (`1.1.1.1`) can be selected instead of ISP DNS.
+- **Private DNS administrators:** organizations can operate internal DNS resolvers for company or lab networks.
+
+DNS and DHCP are separate services. DHCP assigns the Mac its network configuration and can also tell it which DNS resolver to use, using DHCP option 6 (DNS servers). The Mac then sends name-resolution queries to the configured resolver. A home router may act as the DNS address given to clients and forward their queries to an upstream resolver.
+
+### Typical home-network flow
+
+1. The Mac joins Wi-Fi and requests configuration from the DHCP server.
+2. DHCP supplies the Mac's IP address, subnet information, default gateway, and DNS resolver address(es).
+3. When the Mac needs to resolve a name such as `example.com`, it sends a DNS query to its configured resolver.
+4. If the router is acting as a DNS forwarder, it sends the query to its upstream resolver (for example, an ISP or public DNS service) and returns the answer.
+
+### Verify the DNS configuration on macOS
+
+Read-only commands:
+
+```bash
+echo "===== DNS CONFIGURATION ====="
+scutil --dns
+
+echo
+echo "===== NETWORK SERVICE DNS ====="
+networksetup -getdnsservers Wi-Fi
+
+echo
+echo "===== DHCP OPTIONS RECEIVED ON en0 ====="
+ipconfig getpacket en0
+```
+
+The DHCP packet may show the DNS server addresses offered to the Mac. `scutil --dns` shows the resolver configuration macOS is actually using, which can include additional resolvers or scoped settings (for example, VPN/Tailscale DNS). An empty result from `networksetup -getdnsservers Wi-Fi` can mean the service has no manually configured DNS servers; it does not by itself prove that the Mac has no DNS configuration.
+
+**Important:** The router being the DHCP server does not mean it must also be the DNS resolver. DHCP and DNS can run on different systems. The actual DNS provider and path must be verified from the Mac's resolver and DHCP configuration rather than assumed from the router's manufacturer or ISP.
