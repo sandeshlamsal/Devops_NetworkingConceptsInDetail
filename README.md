@@ -22,28 +22,37 @@ A hands-on networking lab to build practical Linux networking skills and connect
 5. Kubernetes connection: explain why each concept matters to Kubernetes and include a Kubernetes exercise where appropriate.
 6. Reproducibility: document prerequisites, setup, validation, cleanup, and limitations.
 
-## Proposed lab environment
+## Lab environment strategy
 
-Start small and add complexity only when a topic requires it.
+Use a **modular environment**, not a separate permanent VM set for every topic:
 
-- Host: Intel Mac running VMware Fusion.
-- Guests: Ubuntu Linux VMs; begin with two nodes (client and server).
-- Add a router/firewall VM only for routing, NAT, or firewall scenarios that need it.
-- Network: isolated VMware host-only/custom virtual network. Keep experiments separate from the home or production network.
-- Access: SSH from the Mac to lab VMs; use key-based authentication after initial setup.
-- Tools: install only what each phase needs; record versions and installation commands.
+- **Permanent core:** two small Ubuntu VMs, `net-client` and `net-server`, for SSH, Telnet, SCP/SFTP, TCP/UDP, ports, basic DNS client tests, HTTP, and packet analysis.
+- **On-demand router:** add `net-router` with two network interfaces for routing, forwarding, NAT, and multi-subnet firewall exercises.
+- **On-demand DNS:** add `net-dns` for BIND9 authoritative DNS, recursion/forwarding, caching, and reverse lookups.
+- **On-demand proxy:** add `net-proxy` for Squid forward proxy and Nginx reverse proxy; add a second backend only for load-balancing exercises.
+- **Kubernetes integration:** use the existing K3s lab only for the later Kubernetes networking phase. Keep it separate from fault-injection experiments.
 
-The existing Kubernetes lab uses VMware guests and a private 172.16.204.0/24 network. Reuse of those VMs or that network is not assumed. First inventory the current environment and decide whether to create a separate isolated network or dedicated VMs. Do not change the working Kubernetes lab while building this lab.
+Proposed starting VM sizes are 1 vCPU, 1 GiB RAM, and 12–15 GiB disk per small Ubuntu guest. These are planning estimates, not deployed settings. Initially run only the core pair; start optional guests only when needed.
+
+The existing Kubernetes lab uses VMware guests and a private 172.16.204.0/24 network. Reuse of those VMs or that network is not assumed. During Phase 0, inspect VMware networks and select a non-overlapping isolated network that does not conflict with the Kubernetes lab, home LAN, Tailscale, or VPN routes. Do not change the working Kubernetes lab while building this lab.
+
+**Detailed design:** [Modular lab environment architecture](docs/lab-environment-architecture.md) — VM roles and resources, network segments, topic-to-topology mapping, provisioning stages, software, safety rules, and Phase 0 exit criteria.
 
 ### Initial topology (conceptual)
 
-    Mac host
-      |
-      | VMware virtual network (isolated lab segment)
-      |
-      +---- net-client (Ubuntu) ---- test traffic ---- net-server (Ubuntu)
-      |
-      +---- optional router/firewall VM (later phases)
+    Mac host (VMware Fusion)
+       |
+       +---- Isolated lab management / core segment
+       |       +---- net-client (Ubuntu)
+       |       +---- net-server (Ubuntu)
+       |
+       +---- Optional LAB-A ---- net-router ---- LAB-B
+       |                              |
+       |                              +---- net-dns (optional)
+       |                              +---- net-proxy (optional)
+       |                              +---- backend servers (optional)
+       |
+       +---- Existing K3s lab (separate; later integration only)
 
 IP addresses, interface names, gateway, DNS server, and VM sizing will be recorded after environment discovery. Do not assume example addresses are assigned.
 
@@ -199,7 +208,7 @@ Never publish private keys, passwords, tokens, sensitive host data, or unredacte
     .
     ├── README.md
     ├── docs/
-    │   ├── lab-architecture.md
+    │   ├── lab-environment-architecture.md
     │   ├── environment-inventory.md
     │   ├── networking-fundamentals.md
     │   ├── kubernetes-networking-map.md
