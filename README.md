@@ -282,3 +282,17 @@ Some commands may not be installed or applicable on every Ubuntu image. Record t
 ## Working agreement for future lab sessions
 
 Proceed one phase and one test at a time. Before making network changes, capture the baseline and prepare rollback steps. After each successful test, update the relevant Markdown file with exact commands, actual results, interpretation, and cleanup. Do not mark a phase complete until its evidence is documented.
+
+
+## Real-world container and Kubernetes learning path
+
+The end goal is to deploy, operate, troubleshoot, and secure real applications running in containers on Kubernetes. The learning sequence is Linux networking -> network namespaces -> Docker -> Podman -> Kubernetes networking -> production-style application delivery.
+
+**[Real-World Container and Kubernetes Networking Roadmap](docs/real-world-kubernetes-learning-roadmap.md)** includes:
+- The verified current VMware/CoreDNS baseline and items that remain incomplete.
+- A staged architecture that keeps the existing K3s/CNPG environment separate.
+- Hands-on modules for Linux namespaces, Docker, Podman, a dedicated two-node K3s cluster, CNI, Services, CoreDNS, Ingress/Gateway, TLS, and NetworkPolicy.
+- A multi-tier application capstone with frontend, API, database, persistent storage, image workflow, observability, and rollback.
+- Packet-level teaching requirements, failure scenarios, troubleshooting, cleanup, and production guidance.
+
+The roadmap is a plan, not a claim that all exercises or infrastructure have already been implemented. Each lab must be marked planned, in progress, implemented, or verified based on recorded evidence.
