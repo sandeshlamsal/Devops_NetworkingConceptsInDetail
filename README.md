@@ -304,3 +304,5 @@ The next learning phase is Kubernetes-first: container foundations, a dedicated 
 **[Kubernetes Engineering Lab Roadmap](docs/kubernetes-engineering-lab-roadmap.md)** contains the ordered K8s-01 through K8s-63 curriculum, proposed isolated infrastructure, safety requirements, evidence/status definitions, and the first architecture study. The existing router, CoreDNS, and K3s/CNPG environments are to remain undisturbed.
 
 The new roadmap is a plan. K8s-01 is an architecture study in progress; no new cluster deployment is claimed until it is built and verified.
+
+**Dedicated namespace-lab VM:** [Ubuntu VMware Guest IPv4 DHCP Troubleshooting](docs/container-vm-dhcp-troubleshooting.md) records the actual first-boot IPv4 issue, Netplan DHCP correction, observed lease, and remaining connectivity checks. The dedicated VM is provisioned; the namespace exercise is still pending.
