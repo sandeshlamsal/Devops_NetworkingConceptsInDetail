@@ -32,7 +32,7 @@ Statuses are initially **planned**, except K8s-01, which is **in progress** as a
 | K8s-05 | Podman networking | Rootful/rootless modes, Netavark, pasta, DNS, port forwarding, and isolation differences. |
 | K8s-06 | containerd and CRI | Inspect images, containers, snapshots, runtime state, and Kubernetes' CRI interaction. |
 
-**Hands-on preparation:** [Linux Network Namespaces and veth Lab](linux-network-namespaces-lab.md) documents the namespace concepts, isolated two-namespace topology, packet flow, preflight, exercise, verification, and cleanup. It is documented but not yet executed; perform it on a dedicated disposable Ubuntu VM.
+**Hands-on preparation:** [Linux Network Namespaces and veth Lab](linux-network-namespaces-lab.md) documents the namespace concepts, isolated two-namespace topology, packet flow, preflight, exercise, verification, and cleanup. The dedicated disposable Ubuntu VM is provisioned. The `blue` and `green` namespaces, veth pair, IPv4 addressing, connected routes, and blue-to-green ICMP/ARP test are implemented and verified; tcpdump capture and cleanup remain pending. See the execution evidence in the lab document.
 
 **Exit criteria:** Explain how a container process is isolated, how its network namespace is created, and how an interface is connected to a wider network.
 
