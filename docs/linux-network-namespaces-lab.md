@@ -1,7 +1,7 @@
 # Linux Network Namespaces and veth Lab
 
 **Roadmap:** Kubernetes Engineering Lab — K8s-01 foundation  
-**Status:** Documented; not yet executed  
+**Status:** In progress — namespace topology, addressing, connected routes, and blue-to-green ICMP/ARP verified; tcpdump capture and cleanup pending  
 **Environment:** A dedicated disposable Ubuntu lab VM only  
 **Safety:** Do not run this exercise on the Mac host, `netlab-router01`, `netlab-dns01`, or the existing K3s/CNPG environment.
 
@@ -66,7 +66,7 @@ A namespace is not automatically a container. It is one Linux isolation primitiv
 
 The lab below models two separate Pod-like network stacks. It does **not** install Kubernetes or reproduce every CNI implementation detail.
 
-## 4. Planned topology
+## 4. Lab topology
 
 We will create two namespaces and connect them directly with one veth pair. No bridge, NAT, default route, DNS, or host-network change is required.
 
@@ -132,7 +132,7 @@ Before running commands:
 - The VM needs `iproute2` (the `ip` command), `iputils-ping`, and `tcpdump`.
 - Commands that create namespaces or interfaces require root privileges, shown with `sudo`.
 
-The dedicated disposable VM has now been provisioned as `netlab-container01` (VMware display name `VMNet-Container01`), with Ubuntu Server 26.04.1 LTS, 2 vCPU, 2 GiB RAM, a 20 GiB virtual disk, and one NAT adapter on VMware `vmnet8`. Its guest interface is `enp0s18` and it obtained `172.16.204.145/24` after enabling DHCP in Netplan. The DHCP troubleshooting and observed evidence are documented in [Ubuntu VMware Guest: IPv4 DHCP Troubleshooting](container-vm-dhcp-troubleshooting.md). The namespace exercise itself remains unexecuted. Before creating namespaces, verify that `10.200.1.0/24` does not conflict with routes or interfaces already present in this disposable VM.
+The dedicated disposable VM has now been provisioned as `netlab-container01` (VMware display name `VMNet-Container01`), with Ubuntu Server 26.04.1 LTS, 2 vCPU, 2 GiB RAM, a 20 GiB virtual disk, and one NAT adapter on VMware `vmnet8`. Its guest interface is `enp0s18` and it obtained `172.16.204.145/24` after enabling DHCP in Netplan. The DHCP troubleshooting and observed evidence are documented in [Ubuntu VMware Guest: IPv4 DHCP Troubleshooting](container-vm-dhcp-troubleshooting.md). The namespace topology has now been created and blue-to-green connectivity verified. See the execution record in Section 13. Before creating namespaces, verify that `10.200.1.0/24` does not conflict with routes or interfaces already present in this disposable VM.
 
 ### Preflight commands (inside the dedicated Ubuntu lab VM)
 
@@ -252,7 +252,7 @@ sudo ip netns exec blue ping -c 3 10.200.1.2
 sudo ip netns exec green ping -c 3 10.200.1.1
 ```
 
-Expected: three replies in each direction with no packet loss. If it fails, stop and inspect link state, addresses, routes, and neighbor entries before changing anything.
+Expected: replies with no packet loss in both directions. Observed so far: blue-to-green returned four replies from four requests (0% loss). Green-to-blue has not yet been tested. If a test fails, inspect link state, addresses, routes, and neighbor entries before changing anything.
 
 ### Step 7 — Inspect ARP/neighbor entries
 
@@ -349,16 +349,197 @@ A real Kubernetes cluster adds a container runtime, CNI plugin, Pod lifecycle, n
 - Understand that containers in one Pod share the network namespace and therefore share the port space. Two processes in the same Pod cannot both bind the same address/port combination unless socket options and bind semantics permit it.
 - Pod-to-Pod connectivity is implemented by the cluster networking layer; do not assume every CNI uses the same topology as this direct veth exercise.
 - Keep lab-only addresses and interfaces separate from production and existing VMware lab networks.
-- Record actual command output and observed behavior after execution. Until then, this document describes expected results, not verified results.
+- Keep expected results separate from observed evidence. Section 13 records which tests have passed and which remain pending.
 
 ## 12. Completion record
 
 | Item | Status |
 |---|---|
 | Concept and packet-flow documentation | Documented |
-| Dedicated disposable Ubuntu VM selected | Pending |
-| Preflight and subnet-collision check | Pending |
-| Namespaces and veth pair created | Pending |
-| Addressing, routes, and ping verified | Pending |
-| ARP and ICMP captures inspected | Pending |
-| Cleanup verified | Pending |
+| Dedicated disposable Ubuntu VM selected and SSH access established | Verified |
+| Guest baseline and `10.200.1.0/24` collision check | Verified |
+| `blue` and `green` namespaces created | Verified |
+| veth pair created and endpoints moved | Verified |
+| IPv4 addresses and interface state | Verified |
+| Connected routes and route decisions | Verified |
+| Blue-to-green ICMP ping | Verified — 4/4 replies, 0% loss |
+| Blue ARP neighbor entry | Verified — Green MAC learned, REACHABLE |
+| Green-to-blue ping and Green neighbor entry | Pending |
+| tcpdump ARP/ICMP capture and interpretation | Pending |
+| Cleanup and preservation of guest baseline | Pending |
+
+
+## 13. Execution record and observed results
+
+**Execution environment:** dedicated VMware Ubuntu guest, accessed over SSH as \`netadmin\`. All commands below were run inside the guest, not on the Mac host. The router VM, DNS VM, existing K3s/CNPG environment, and VMware network configuration were not changed.
+
+### 13.1 Guest baseline and preflight — verified
+
+| Item | Observed value |
+|---|---|
+| Guest hostname | \`vmnet-lab-container01\` |
+| Guest interface | \`enp0s18\` |
+| Guest IPv4 | \`172.16.204.145/24\` |
+| Guest MAC | \`00:0c:29:09:70:09\` |
+| Default gateway | \`172.16.204.2\` |
+| DNS server | \`172.16.204.2\` |
+| Guest connected subnet | \`172.16.204.0/24\` |
+| \`ip\` command | \`/usr/sbin/ip\` |
+| \`tcpdump\` command | \`/usr/bin/tcpdump\` |
+| Existing \`10.200.1.x\` routes | None found |
+
+The initial route lookup for \`10.200.1.1\` used the default gateway \`172.16.204.2\`, because the guest had no route for the lab subnet before the namespaces were created. This was not a conflict. The guest's normal route table was:
+
+\`\`\`text
+default via 172.16.204.2 dev enp0s18 proto dhcp src 172.16.204.145 metric 100
+172.16.204.0/24 dev enp0s18 proto kernel scope link src 172.16.204.145 metric 100
+172.16.204.2 dev enp0s18 proto dhcp scope link src 172.16.204.145 metric 100
+\`\`\`
+
+Resolver status showed DNS server \`172.16.204.2\` on \`enp0s18\`.
+
+### 13.2 Namespace and veth creation — verified
+
+Commands executed:
+
+\`\`\`bash
+sudo ip netns add blue
+sudo ip netns add green
+sudo ip link add veth-blue type veth peer name veth-green
+sudo ip link set veth-blue netns blue
+sudo ip link set veth-green netns green
+\`\`\`
+
+Observed namespace list:
+
+\`\`\`text
+green
+blue
+\`\`\`
+
+Observed MAC addresses before moving the endpoints:
+
+| Endpoint | MAC address |
+|---|---|
+| \`veth-blue\` | \`1a:11:f3:41:3a:b8\` |
+| \`veth-green\` | \`fe:0a:49:bd:37:e1\` |
+
+After the move, the host namespace showed only \`lo\` and \`enp0s18\`. The \`blue\` namespace owned \`veth-blue\`; \`green\` owned \`veth-green\`. Both loopback interfaces and both veth endpoints were initially DOWN. The \`@if3\` and \`@if4\` suffixes shown by \`ip -br link\` are peer interface-index references, not IP addresses or ports.
+
+### 13.3 Interface configuration — verified
+
+Commands executed:
+
+\`\`\`bash
+sudo ip -n blue link set lo up
+sudo ip -n blue addr add 10.200.1.1/24 dev veth-blue
+sudo ip -n blue link set veth-blue up
+
+sudo ip -n green link set lo up
+sudo ip -n green addr add 10.200.1.2/24 dev veth-green
+sudo ip -n green link set veth-green up
+\`\`\`
+
+Observed addresses:
+
+\`\`\`text
+BLUE
+lo               UNKNOWN        127.0.0.1/8 ::1/128
+veth-blue@if3    UP             10.200.1.1/24 fe80::1811:f3ff:fe41:3ab8/64
+
+GREEN
+lo               UNKNOWN        127.0.0.1/8 ::1/128
+veth-green@if4   UP             10.200.1.2/24 fe80::fc0a:49ff:febd:37e1/64
+\`\`\`
+
+The IPv6 addresses are automatically generated link-local addresses. The connectivity test in this lab uses IPv4.
+
+### 13.4 Routing — verified
+
+Observed routes:
+
+\`\`\`text
+BLUE:
+10.200.1.0/24 dev veth-blue proto kernel scope link src 10.200.1.1
+
+GREEN:
+10.200.1.0/24 dev veth-green proto kernel scope link src 10.200.1.2
+\`\`\`
+
+Observed route decisions:
+
+\`\`\`text
+10.200.1.2 dev veth-blue src 10.200.1.1 uid 0
+10.200.1.1 dev veth-green src 10.200.1.2 uid 0
+\`\`\`
+
+There is no \`via GATEWAY\` field. Each namespace treats the peer as directly connected and sends frames through its own veth interface. No router, bridge, NAT, or default route was configured for this two-endpoint test.
+
+### 13.5 ICMP and ARP — blue to green verified
+
+Commands executed:
+
+\`\`\`bash
+sudo ip netns exec blue ping -c 4 10.200.1.2
+sudo ip -n blue neigh show
+\`\`\`
+
+Observed ping result:
+
+\`\`\`text
+4 packets transmitted, 4 received, 0% packet loss
+rtt min/avg/max/mdev = 0.039/0.062/0.088/0.018 ms
+\`\`\`
+
+The four replies showed TTL 64. TTL is an IPv4 header field, not a port.
+
+Observed Blue neighbor entry:
+
+\`\`\`text
+10.200.1.2 dev veth-blue lladdr fe:0a:49:bd:37:e1 REACHABLE
+\`\`\`
+
+This proves that Blue learned Green's Layer-2 MAC address for IPv4 destination \`10.200.1.2\`; the entry was in the \`REACHABLE\` state when inspected.
+
+**Packet interpretation:**
+
+1. Blue's connected route selects \`veth-blue\`.
+2. If no usable neighbor entry exists, Blue uses ARP to resolve \`10.200.1.2\` to Green's MAC address.
+3. The veth pair transfers the Ethernet frame to Green's endpoint.
+4. The IPv4 packet carries an ICMP Echo Request (type 8, code 0).
+5. Green returns an ICMP Echo Reply (type 0, code 0).
+
+ARP resolves an IPv4 neighbor to a Layer-2 address. ICMP is IP protocol number 1. Neither ARP nor ICMP uses TCP/UDP transport ports; TCP and UDP ports do not apply to this exchange.
+
+**Not yet verified:** Green-to-Blue ping, Green's neighbor-table entry, and the actual tcpdump packet capture.
+
+### 13.6 Packet capture and cleanup — pending
+
+The tcpdump exercise has not yet been run or reviewed. Do not mark packet capture as verified until the output is collected.
+
+Suggested next capture, run inside this guest:
+
+\`\`\`bash
+sudo ip -n blue neigh flush dev veth-blue
+sudo ip netns exec blue timeout 10 tcpdump -ni veth-blue -vvv -c 6 'arp or icmp' > /tmp/blue-green-capture.txt 2>&1 &
+CAPTURE_PID=$!
+sleep 1
+sudo ip netns exec blue ping -c 2 10.200.1.2
+wait "$CAPTURE_PID"
+cat /tmp/blue-green-capture.txt
+\`\`\`
+
+The neighbor flush is scoped to Blue's lab interface; it does not flush the guest's normal \`enp0s18\` neighbor table.
+
+Cleanup has not yet been performed. After the desired tests and captures are complete:
+
+\`\`\`bash
+sudo ip netns del blue
+sudo ip netns del green
+sudo ip netns list
+ip -br link
+ip route
+\`\`\`
+
+Verify that the named namespaces are gone and the guest's ordinary \`enp0s18\` address and routes remain unchanged.
+
