@@ -1,7 +1,7 @@
 # Linux Network Namespaces and veth Lab
 
 **Roadmap:** Kubernetes Engineering Lab — K8s-01 foundation  
-**Status:** In progress — namespace topology, addressing, connected routes, and blue-to-green ICMP/ARP verified; tcpdump capture and cleanup pending  
+**Status:** In progress — namespace topology, addressing, connected routes, bidirectional ARP/ICMP packet exchange, and PCAP capture verified; cleanup pending  
 **Environment:** A dedicated disposable Ubuntu lab VM only  
 **Safety:** Do not run this exercise on the Mac host, `netlab-router01`, `netlab-dns01`, or the existing K3s/CNPG environment.
 
@@ -364,8 +364,8 @@ A real Kubernetes cluster adds a container runtime, CNI plugin, Pod lifecycle, n
 | Connected routes and route decisions | Verified |
 | Blue-to-green ICMP ping | Verified — 4/4 replies, 0% loss |
 | Blue ARP neighbor entry | Verified — Green MAC learned, REACHABLE |
-| Green-to-blue ping and Green neighbor entry | Pending |
-| tcpdump ARP/ICMP capture and interpretation | Pending |
+| Green-to-blue ping and Green neighbor entry | Not yet tested |
+| tcpdump ARP/ICMP capture and interpretation | Verified — 8 live packets; 6-packet PCAP saved; zero drops |
 | Cleanup and preservation of guest baseline | Pending |
 
 
@@ -511,11 +511,11 @@ This proves that Blue learned Green's Layer-2 MAC address for IPv4 destination \
 
 ARP resolves an IPv4 neighbor to a Layer-2 address. ICMP is IP protocol number 1. Neither ARP nor ICMP uses TCP/UDP transport ports; TCP and UDP ports do not apply to this exchange.
 
-**Not yet verified:** Green-to-Blue ping, Green's neighbor-table entry, and the actual tcpdump packet capture.
+**Verified later:** The live tcpdump capture showed the complete ARP and ICMP exchange. A separate PCAP file was saved and decoded successfully. Green-to-Blue was observed in the live capture's ARP resolution, but a standalone Green-initiated ping has not been run.
 
-### 13.6 Packet capture and cleanup — pending
+### 13.6 Packet capture and cleanup
 
-The tcpdump exercise has not yet been run or reviewed. Do not mark packet capture as verified until the output is collected.
+The initial live capture and a separate PCAP-file capture have now been completed and reviewed. Cleanup remains pending.
 
 Suggested next capture, run inside this guest:
 
@@ -543,3 +543,92 @@ ip route
 
 Verify that the named namespaces are gone and the guest's ordinary \`enp0s18\` address and routes remain unchanged.
 
+
+
+### 13.7 Live ARP/ICMP capture — verified
+
+Before capturing, Blue's neighbor entry was flushed:
+
+```bash
+sudo ip -n blue neigh flush dev veth-blue
+```
+
+A live capture was run inside the blue namespace:
+
+```bash
+sudo ip netns exec blue tcpdump -ni veth-blue -vvv 'arp or icmp'
+```
+
+While the capture was listening, a second SSH session generated two echo requests:
+
+```bash
+sudo ip netns exec blue ping -c 2 10.200.1.2
+```
+
+Observed ping result: 2 packets transmitted, 2 received, 0% packet loss.
+
+The live capture reported **8 packets captured, 8 received by filter, 0 dropped by kernel**. It showed:
+
+1. ARP request: who-has `10.200.1.2`, tell `10.200.1.1`.
+2. ARP reply: `10.200.1.2` is-at `fe:0a:49:bd:37:e1`.
+3. ICMP Echo Request: `10.200.1.1` to `10.200.1.2`, identifier 4841, sequence 1.
+4. ICMP Echo Reply: `10.200.1.2` to `10.200.1.1`, identifier 4841, sequence 1.
+5. ICMP Echo Request, sequence 2.
+6. ICMP Echo Reply, sequence 2.
+7. ARP request: Green asks for Blue's `10.200.1.1` MAC address.
+8. ARP reply: `10.200.1.1` is-at `1a:11:f3:41:3a:b8`.
+
+The two extra ARP packets show Green resolving Blue's MAC address for its return traffic. This is normal neighbor discovery and explains why the live capture contained eight packets although the two-packet ping produced four ICMP packets.
+
+### 13.8 PCAP file capture — verified
+
+Blue's neighbor cache was flushed again, then tcpdump wrote Ethernet frames to a PCAP file:
+
+```bash
+sudo ip -n blue neigh flush dev veth-blue
+
+sudo ip netns exec blue timeout 10 tcpdump \
+  -ni veth-blue -U -w /tmp/blue-green-namespace.pcap \
+  'arp or icmp' &
+CAPTURE_PID=$!
+
+sleep 1
+sudo ip netns exec blue ping -c 2 10.200.1.2
+wait "$CAPTURE_PID" || true
+
+ls -lh /tmp/blue-green-namespace.pcap
+sudo tcpdump -nn -e -vvv -r /tmp/blue-green-namespace.pcap
+```
+
+Observed result:
+
+- File: `/tmp/blue-green-namespace.pcap`
+- File size: 596 bytes
+- Ping: 2 transmitted, 2 received, 0% loss
+- tcpdump: 6 packets captured, 6 received by filter, 0 dropped
+- PCAP decode: successful; Ethernet headers and ARP/IPv4/ICMP contents were readable.
+
+The decoded PCAP contained:
+- Ethernet broadcast from Blue MAC `1a:11:f3:41:3a:b8` to `ff:ff:ff:ff:ff:ff`, carrying the ARP request.
+- ARP reply from Green MAC `fe:0a:49:bd:37:e1` to Blue.
+- Two IPv4 ICMP Echo Requests from Blue to Green.
+- Two IPv4 ICMP Echo Replies from Green to Blue.
+
+The PCAP capture ended with shell exit status 124 because the `timeout 10` wrapper intentionally stopped tcpdump after its ten-second window. This is expected and does not indicate a corrupt capture: the file existed (596 bytes) and `tcpdump -r` decoded all six captured packets successfully.
+
+The capture file currently exists on the guest at `/tmp/blue-green-namespace.pcap`. It has not been copied to the Mac or committed to GitHub; this document records its path and observed decode.
+
+### 13.9 Updated verification summary
+
+| Test | Observed result |
+|---|---|
+| Namespace and veth setup | Verified |
+| IPv4 addressing and connected routes | Verified |
+| Blue-to-Green ping | 4/4, 0% loss |
+| Additional Blue-to-Green ping | 2/2, 0% loss |
+| ARP resolution Blue → Green | Verified |
+| ARP resolution Green → Blue | Verified in live capture |
+| Live tcpdump ARP/ICMP capture | 8 packets, 0 dropped |
+| Saved PCAP file | 596 bytes; 6 packets decoded |
+| Guest normal network configuration changed | No |
+| Namespace cleanup | Pending |
