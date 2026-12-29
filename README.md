@@ -296,3 +296,11 @@ The end goal is to deploy, operate, troubleshoot, and secure real applications r
 - Packet-level teaching requirements, failure scenarios, troubleshooting, cleanup, and production guidance.
 
 The roadmap is a plan, not a claim that all exercises or infrastructure have already been implemented. Each lab must be marked planned, in progress, implemented, or verified based on recorded evidence.
+
+## Kubernetes engineering lab roadmap
+
+The next learning phase is Kubernetes-first: container foundations, a dedicated two-node K3s cluster, Kubernetes networking, application delivery, storage, security, observability, GitOps, and a production-style capstone.
+
+**[Kubernetes Engineering Lab Roadmap](docs/kubernetes-engineering-lab-roadmap.md)** contains the ordered K8s-01 through K8s-63 curriculum, proposed isolated infrastructure, safety requirements, evidence/status definitions, and the first architecture study. The existing router, CoreDNS, and K3s/CNPG environments are to remain undisturbed.
+
+The new roadmap is a plan. K8s-01 is an architecture study in progress; no new cluster deployment is claimed until it is built and verified.
