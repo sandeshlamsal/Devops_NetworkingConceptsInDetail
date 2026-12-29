@@ -211,9 +211,9 @@ We will not resize the filesystem or modify VMware networking as part of the ini
 
 ## Planned hands-on exercises
 
-The following exercises are planned; they are not yet marked implemented or verified:
+The following exercises are planned unless otherwise stated. The Podman installation, Alpine image/container creation, namespace/cgroup/process inspection, rootless pasta networking, DNS resolution, and packet-capture comparison have since been implemented and documented in the linked lab guides:
 
-- Install Podman on `netlab-container01`.
+- [x] Install Podman on `netlab-container01`.
 - Run a minimal image and inspect its metadata.
 - Compare host and container `/proc/self/ns` identities.
 - Inspect container cgroup membership and cgroup v2 resource controls.
@@ -221,9 +221,9 @@ The following exercises are planned; they are not yet marked implemented or veri
 - Run a rootless container and inspect UID/GID mappings.
 - Compare container root filesystem, image layers, and writable layer.
 - Mount a host directory and test persistence.
-- Inspect container interfaces, routes, DNS, and connectivity.
+- [x] Inspect container interfaces, routes, DNS, and connectivity using rootless pasta; see [Rootless Podman pasta DNS Forwarding and Address Mapping](podman-rootless-pasta-dns-forwarding.md). A conventional bridge/veth comparison remains planned.
 - Apply CPU, memory, and PID limits and observe the resulting behavior.
-- Capture traffic and relate it to the container network namespace.
+- [x] Capture traffic inside the container network namespace and on the VM interface; compare DNS packets across the pasta forwarding boundary. See [Rootless Podman pasta DNS Forwarding and Address Mapping](podman-rootless-pasta-dns-forwarding.md).
 - Clean up containers, images, and volumes safely.
 
 For each exercise, record the exact command, the observed output, what each important field means, the packet/process/resource flow, troubleshooting cases, and production relevance.
