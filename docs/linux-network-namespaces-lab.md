@@ -1,7 +1,7 @@
 # Linux Network Namespaces and veth Lab
 
 **Roadmap:** Kubernetes Engineering Lab — K8s-01 foundation  
-**Status:** In progress — namespace topology, addressing, connected routes, bidirectional ARP/ICMP packet exchange, and PCAP capture verified; cleanup pending  
+**Status:** Verified — namespace topology, addressing, connected routes, ARP/ICMP packet exchange, live and saved PCAP capture, and cleanup verified  
 **Environment:** A dedicated disposable Ubuntu lab VM only  
 **Safety:** Do not run this exercise on the Mac host, `netlab-router01`, `netlab-dns01`, or the existing K3s/CNPG environment.
 
@@ -364,9 +364,9 @@ A real Kubernetes cluster adds a container runtime, CNI plugin, Pod lifecycle, n
 | Connected routes and route decisions | Verified |
 | Blue-to-green ICMP ping | Verified — 4/4 replies, 0% loss |
 | Blue ARP neighbor entry | Verified — Green MAC learned, REACHABLE |
-| Green-to-blue ping and Green neighbor entry | Not yet tested |
+| Green-to-blue ping and Green neighbor entry | Verified — Green's ARP request/reply observed in live capture |
 | tcpdump ARP/ICMP capture and interpretation | Verified — 8 live packets; 6-packet PCAP saved; zero drops |
-| Cleanup and preservation of guest baseline | Pending |
+| Cleanup and preservation of guest baseline | Verified — both namespaces deleted; guest interface, IPv4 address, default route, and DHCP gateway preserved |
 
 
 ## 13. Execution record and observed results
@@ -631,4 +631,4 @@ The capture file currently exists on the guest at `/tmp/blue-green-namespace.pca
 | Live tcpdump ARP/ICMP capture | 8 packets, 0 dropped |
 | Saved PCAP file | 596 bytes; 6 packets decoded |
 | Guest normal network configuration changed | No |
-| Namespace cleanup | Pending |
+| Namespace cleanup | Verified — `ip netns list` empty; `enp0s18` remained UP at `172.16.204.145/24`; default route via `172.16.204.2` intact |
