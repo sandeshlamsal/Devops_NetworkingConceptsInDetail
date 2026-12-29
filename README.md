@@ -42,6 +42,8 @@ The existing Kubernetes lab uses VMware guests and a private 172.16.204.0/24 net
 
 **Security roadmap:** [Kubernetes, Container, and Supply-Chain Security Labs](security/README.md) — container hardening, image scanning and signing, SBOMs, Git/repository security, private registries, CI/CD, Kubernetes RBAC and workload hardening, admission policies, runtime detection, and real-world incident scenarios.
 
+**Verified rootless Podman DNS lab:** [pasta DNS Forwarding and Address Mapping](docs/podman-rootless-pasta-dns-forwarding.md) documents the actual container-side and VM-side packet captures, DNS address mapping, pasta process arguments, protocol fields, troubleshooting, and Kubernetes relevance.
+
 **VMware setup and rebuild:** [VMware Lab Setup](docs/vmware-setup/README.md) — host setup documentation and the current [VMware teardown log](docs/vmware-setup/teardown/README.md).
 
 ### Initial topology (conceptual)
