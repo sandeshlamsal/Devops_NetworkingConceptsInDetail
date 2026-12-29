@@ -132,7 +132,7 @@ Before running commands:
 - The VM needs `iproute2` (the `ip` command), `iputils-ping`, and `tcpdump`.
 - Commands that create namespaces or interfaces require root privileges, shown with `sudo`.
 
-We have not yet selected or provisioned this VM. Its subnet and resources must be chosen after the Mac/VM inventory and network-collision review. The addresses `10.200.1.0/24` are internal to the namespace exercise; still verify that this range does not conflict with routes already present in the disposable VM before running the lab.
+The dedicated disposable VM has now been provisioned as `netlab-container01` (VMware display name `VMNet-Container01`), with Ubuntu Server 26.04.1 LTS, 2 vCPU, 2 GiB RAM, a 20 GiB virtual disk, and one NAT adapter on VMware `vmnet8`. Its guest interface is `enp0s18` and it obtained `172.16.204.145/24` after enabling DHCP in Netplan. The DHCP troubleshooting and observed evidence are documented in [Ubuntu VMware Guest: IPv4 DHCP Troubleshooting](container-vm-dhcp-troubleshooting.md). The namespace exercise itself remains unexecuted. Before creating namespaces, verify that `10.200.1.0/24` does not conflict with routes or interfaces already present in this disposable VM.
 
 ### Preflight commands (inside the dedicated Ubuntu lab VM)
 
