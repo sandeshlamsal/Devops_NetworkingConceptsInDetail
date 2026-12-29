@@ -305,4 +305,4 @@ The next learning phase is Kubernetes-first: container foundations, a dedicated 
 
 The new roadmap is a plan. K8s-01 is an architecture study in progress; no new cluster deployment is claimed until it is built and verified.
 
-**Dedicated namespace-lab VM:** [Ubuntu VMware Guest IPv4 DHCP Troubleshooting](docs/container-vm-dhcp-troubleshooting.md) records the actual first-boot IPv4 issue, Netplan DHCP correction, observed lease, and remaining connectivity checks. The dedicated VM is provisioned; the namespace exercise is still pending.
+**Dedicated namespace-lab VM:** [Ubuntu VMware Guest IPv4 DHCP Troubleshooting](docs/container-vm-dhcp-troubleshooting.md) records the actual first-boot IPv4 issue, Netplan DHCP correction, observed lease, and remaining connectivity checks. The dedicated VM is provisioned. The `blue`/`green` namespace topology, veth connection, addressing, routes, and blue-to-green ICMP/ARP test are verified; packet capture and cleanup remain pending. See the execution record in the namespace lab document.
