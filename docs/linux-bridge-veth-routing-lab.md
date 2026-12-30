@@ -1,6 +1,6 @@
 # Linux Bridge, veth, Network Namespaces, and Routing Lab
 
-**Status: implemented and verified on \`netlab-container01\`.** This document records the observed lab, not a production network design. The four namespaces and two bridges remain configured at the end of the recorded session; cleanup has not been performed.
+**Status: implemented and verified on `netlab-container01`.** This document records the observed lab, not a production network design. The four namespaces and two bridges remain configured at the end of the recorded session; cleanup has not been performed.
 
 ## 1. Objectives
 
